@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Biblioteka TRPG</title>
+<title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="1.9">
+<meta name="app-version" content="1.9.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Biblioteka TRPG">
+<meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -196,7 +196,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 <body>
 <header>
   <div class="top">
-    <h1>Biblioteka TRPG<small id="hdr">Twoja półka z podręcznikami</small></h1>
+    <h1>Biblioteka TTRPG<small id="hdr">Twoja półka z podręcznikami</small></h1>
     <button class="icon" id="scanTop" aria-label="Skanuj kod kreskowy książki">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M16.5 8v8"/></svg>
     </button>
@@ -360,7 +360,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <button class="btn" id="bulkLook" hidden></button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TRPG · wersja 1.9</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 1.9.1</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -570,7 +570,7 @@ function updBk(){
   $('#lastBk').textContent=bk.last?`Ostatnia kopia: ${n===0?'dziś':n===1?'wczoraj':n+' dni temu'}${bk.count?` · od tego czasu ${bk.count} ${zmian(bk.count)}`:''}.`:'Nie zrobiono jeszcze żadnej kopii.';
 }
 async function doBackup(){
-  const ok=await deliver(`biblioteka-trpg-${stamp()}.json`,JSON.stringify({app:'biblioteka-trpg',v:4,books,plays,players},null,1),'application/json');
+  const ok=await deliver(`biblioteka-ttrpg-${stamp()}.json`,JSON.stringify({app:'biblioteka-ttrpg',v:4,books,plays,players},null,1),'application/json');
   if(ok){bk={last:Date.now(),since:0,count:0,snooze:0};DB.setK('bk',bk);updBk()}
 }
 $('#bkNow').onclick=doBackup;
@@ -845,13 +845,13 @@ $('#expCsv').onclick=()=>{
   const H=['Tytuł','System','Edycja','Typ','Wydawca','Format','Język','Status','Komu pożyczony','Stan','Rok','ISBN','Cena zakupu','Gdzie stoi','Notatki','Data zakupu','Pożyczony od'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=books.map(b=>F.map(k=>q(k==='status'?STATUS[b[k]]:b[k])).join(';'));
-  deliver(`biblioteka-trpg-${stamp()}.csv`,'﻿'+[H.map(q).join(';'),...rows].join('\r\n'),'text/csv');
+  deliver(`biblioteka-ttrpg-${stamp()}.csv`,'﻿'+[H.map(q).join(';'),...rows].join('\r\n'),'text/csv');
 };
 $('#expPlaysCsv').onclick=()=>{
   const H=['Data','System','Rola','Gdzie','Godziny','Kto grał','Ocena','Notatki'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=[...plays].sort((a,b)=>a.date.localeCompare(b.date)).map(p=>[p.date,p.system,p.role==='gm'?'MG':'Gracz',p.mode,String(p.hours||'').replace('.',','),p.players,p.rating||'',p.notes].map(q).join(';'));
-  deliver(`sesje-trpg-${stamp()}.csv`,'﻿'+[H.map(q).join(';'),...rows].join('\r\n'),'text/csv');
+  deliver(`sesje-ttrpg-${stamp()}.csv`,'﻿'+[H.map(q).join(';'),...rows].join('\r\n'),'text/csv');
 };
 $('#impJson').onclick=()=>$('#impFile').click();
 function parseBackup(d){
@@ -873,13 +873,13 @@ $('#impFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)ret
   r.onload=()=>{try{askRestore(JSON.parse(r.result),(n,m)=>`Wczytać ${n} podręczników${m?` i ${m} sesji`:''}? Obecne dane zostaną zastąpione.`)}
     catch(x){toast('To nie jest poprawny plik kopii')}};r.readAsText(f)};
 
-/* ---------- Android: automatyczny zapis do Dokumenty/Biblioteka TRPG ---------- */
+/* ---------- Android: automatyczny zapis do Dokumenty/Biblioteka TTRPG ---------- */
 const CAP=window.Capacitor;
 const NATIVE=!!(CAP&&typeof CAP.isNativePlatform==='function'&&CAP.isNativePlatform()&&typeof CAP.nativePromise==='function');
-const DIR='Biblioteka TRPG';
+const DIR='Biblioteka TTRPG';
 const fsCall=(m,o)=>CAP.nativePromise('Filesystem',m,o);
-let autoT=null,autoLast=0,autoErr=false,autoName='biblioteka-trpg.json';
-function payload(){return JSON.stringify({app:'biblioteka-trpg',v:3,saved:new Date().toISOString(),books,plays,players})}
+let autoT=null,autoLast=0,autoErr=false,autoName='biblioteka-ttrpg.json';
+function payload(){return JSON.stringify({app:'biblioteka-ttrpg',v:3,saved:new Date().toISOString(),books,plays,players})}
 function writeDoc(path,data){return fsCall('writeFile',{path:DIR+'/'+path,data,directory:'DOCUMENTS',encoding:'utf8',recursive:true})}
 async function installId(){let id=await DB.getK('iid');if(!id){id=Math.random().toString(36).slice(2,7);DB.setK('iid',id)}return id}
 async function autosave(){
@@ -887,7 +887,7 @@ async function autosave(){
   try{await writeDoc(autoName,data)}
   catch(e){
     /* po ponownej instalacji stary plik należy do poprzedniej instalacji i Android nie pozwala go nadpisać — zapis pod nową nazwą */
-    try{const alt='biblioteka-trpg-'+(await installId())+'.json';if(autoName===alt)throw e;autoName=alt;DB.setK('altName',1);await writeDoc(autoName,data)}
+    try{const alt='biblioteka-ttrpg-'+(await installId())+'.json';if(autoName===alt)throw e;autoName=alt;DB.setK('altName',1);await writeDoc(autoName,data)}
     catch(e2){if(!autoErr){autoErr=true;toast('Autozapis nie działa: '+(e2.message||e2))}return}
   }
   autoErr=false;autoLast=Date.now();
@@ -915,10 +915,10 @@ if(NATIVE){
 }
 async function nativeStart(){
   if(!NATIVE)return;
-  const id=await DB.getK('iid');if(id&&await DB.getK('altName'))autoName='biblioteka-trpg-'+id+'.json';
+  const id=await DB.getK('iid');if(id&&await DB.getK('altName'))autoName='biblioteka-ttrpg-'+id+'.json';
   if(books.length||plays.length)return;
   /* pierwsze uruchomienie: może w Dokumentach jest kopia z poprzedniej instalacji */
-  try{const r=await fsCall('readFile',{path:DIR+'/biblioteka-trpg.json',directory:'DOCUMENTS',encoding:'utf8'});
+  try{const r=await fsCall('readFile',{path:DIR+'/biblioteka-ttrpg.json',directory:'DOCUMENTS',encoding:'utf8'});
     const d=JSON.parse(r.data);if((d.books||[]).length||(d.plays||[]).length)
       askRestore(d,(n,m)=>`Znaleziono zapisane dane w folderze Dokumenty: ${n} podręczników i ${m} sesji. Wczytać je?`);
   }catch(e){}
