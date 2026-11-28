@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TRPG</title>
 <meta name="theme-color" content="#5e1b2d">
+<meta name="app-version" content="1.9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TRPG">
@@ -151,6 +152,20 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .undo.show{display:flex}
 .undo #undoText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .undo button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:9px;background:var(--sea);color:#fff;font-weight:700;cursor:pointer}
+.srow{margin:9px 0}
+.srow .top{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.srow .top b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .top span{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.stk{display:flex;height:12px;border-radius:6px;overflow:hidden;margin-top:4px;background:var(--field)}
+.stk i{display:block;height:100%;min-width:3px}
+.stk i+i{border-left:2px solid var(--card)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin:2px 0 6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.prop{margin:10px 0 14px}
+.prop h5{margin:0 0 4px;font-size:14px;font-weight:600}
+.prop .stk{height:16px;border-radius:8px}
+.cols.var{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .chips:empty{display:none}
 .chips button{min-height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--field);cursor:pointer;font-size:15px}
@@ -345,6 +360,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <button class="btn" id="bulkLook" hidden></button>
     <textarea id="copybox" readonly></textarea>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TRPG · wersja 1.9</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -679,7 +695,77 @@ function collectionStats(){
     <div class="cols">${mm.map((v,i)=>`<div class="col ${i===curM?'now':''}"><small>${v?short(v):''}</small><i style="height:${v/mx*100}%"></i><em>${MON[i].slice(0,3)}</em></div>`).join('')}</div>
     <p class="note">${Yb.length?`Kwoty w zł, według daty zakupu.`:`Brak zakupów z datą w ${sYear}.`}${noDate?` ${noDate} ${noDate===1?'pozycja nie ma':'pozycji nie ma'} daty zakupu.`:''}</p>
   </div>
-  ${sysRows.length?`<div class="card"><h4>Wartość według systemów</h4>${hbars(sysRows,zl)}${noPrice?`<p class="note">${noPrice} ${noPrice===1?'pozycja nie ma':'pozycji nie ma'} ceny.</p>`:''}</div>`:''}`;
+  ${sysRows.length?`<div class="card"><h4>Wartość według systemów</h4>${hbars(sysRows,zl)}${noPrice?`<p class="note">${noPrice} ${noPrice===1?'pozycja nie ma':'pozycji nie ma'} ceny.</p>`:''}</div>`:''}`
+  +structureStats(mine)+timeStats(mine);
+}
+/* ---------- struktura kolekcji ---------- */
+const TG=[['Podstawowe',['Podręcznik główny','Podręcznik gracza','Podręcznik MG','Zestaw startowy'],'var(--wine2)'],
+  ['Przygody',['Przygoda / kampania'],'var(--sea)'],
+  ['Bestiariusze i światy',['Bestiariusz','Setting / świat'],'#c77d14'],
+  ['Dodatki i inne',['Dodatek','Ekran MG','Karty / akcesoria','Inne'],'#8a8f9c']];
+const tgOf=t=>Math.max(0,TG.findIndex(g=>g[1].includes(t))===-1?3:TG.findIndex(g=>g[1].includes(t)));
+const pct=(n,t)=>Math.round(n/t*100)+'%';
+const pozycji=n=>n===1?'pozycja':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?'pozycje':'pozycji';
+function propBar(title,entries,colors,total){
+  return `<div class="prop"><h5>${title}</h5><div class="stk">${entries.map(([k,n],i)=>`<i style="flex:${n};background:${colors[i%colors.length]}" title="${esc(k)}"></i>`).join('')}</div>
+  <div class="legend">${entries.map(([k,n],i)=>`<span><i style="background:${colors[i%colors.length]}"></i>${esc(k)} ${n} (${pct(n,total)})</span>`).join('')}</div></div>`;
+}
+function structureStats(mine){
+  const bySys={};mine.forEach(b=>{const o=bySys[b.system]=bySys[b.system]||[0,0,0,0];o[tgOf(b.type)]++});
+  const rows=Object.entries(bySys).map(([s,a])=>[s,a,a.reduce((x,y)=>x+y,0)]).sort((a,b)=>b[2]-a[2]||a[0].localeCompare(b[0],'pl'));
+  const mx=Math.max(1,...rows.map(r=>r[2])),shown=rows.slice(0,10);
+  const sysHtml=shown.map(([s,a,n])=>`<div class="srow"><div class="top"><b>${esc(s)}</b><span>${n} ${pozycji(n)}</span></div>
+    <div class="stk" style="width:${Math.max(6,n/mx*100)}%">${a.map((c,i)=>c?`<i style="flex:${c};background:${TG[i][2]}" title="${TG[i][0]}: ${c}"></i>`:'').join('')}</div></div>`).join('');
+  const noCore=rows.filter(([s])=>!mine.some(b=>b.system===s&&b.type==='Podręcznik główny')).map(([s])=>s);
+  const wantCore=new Set(books.filter(b=>b.status==='want'&&b.type==='Podręcznik główny').map(b=>b.system));
+  const cnt=k=>{const o={};mine.forEach(b=>{const v=(b[k]||'').trim();if(v)o[v]=(o[v]||0)+1});return Object.entries(o).sort((a,b)=>b[1]-a[1])};
+  const fmt=cnt('format'),lng=cnt('lang'),pub=cnt('publisher'),noPub=mine.filter(b=>!(b.publisher||'').trim()).length;
+  const pubRows=pub.slice(0,6).map(([p,n])=>[p,n,'var(--wine2)']);
+  return `<h3 class="month" style="margin-top:22px">Struktura kolekcji</h3>
+  <div class="card"><h4>Systemy i typy</h4>
+    <div class="legend">${TG.map(g=>`<span><i style="background:${g[2]}"></i>${g[0]}</span>`).join('')}</div>
+    ${sysHtml}${rows.length>10?`<p class="note">…i ${rows.length-10} innych systemów.</p>`:''}
+  </div>
+  <div class="card"><h4>Systemy bez podręcznika głównego</h4>
+    ${noCore.length?`<div class="tags">${noCore.map(s=>`<span class="tag${wantCore.has(s)?' want':''}">${esc(s)}${wantCore.has(s)?' · na liście życzeń':''}</span>`).join('')}</div>
+    <p class="note">Masz do nich inne pozycje, ale brakuje podręcznika głównego.</p>`:`<div class="bm">Do każdego systemu masz podręcznik główny.</div>`}
+  </div>
+  <div class="card"><h4>Proporcje</h4>
+    ${fmt.length?propBar('Format',fmt,['var(--wine2)','var(--sea)','#c77d14'],mine.length):''}
+    ${lng.length?propBar('Język',lng,['var(--wine2)','var(--sea)','#c77d14','#8a8f9c'],mine.length):''}
+    ${pubRows.length?`<h5 style="margin:6px 0 2px;font-size:14px">Wydawcy</h5>${hbars(pubRows,v=>v+'')}${pub.length>6?`<p class="note">…i ${pub.length-6} innych wydawców.</p>`:''}`:''}
+    ${noPub?`<p class="note">${noPub} ${noPub===1?'pozycja nie ma':'pozycji nie ma'} wpisanego wydawcy.</p>`:''}
+  </div>`;
+}
+/* ---------- kolekcja w czasie ---------- */
+function timeStats(mine){
+  const dated=mine.filter(b=>/^\d{4}/.test(b.buyDate||'')),noDate=mine.length-dated.length;
+  let growth='';
+  if(dated.length){
+    const cy=new Date().getFullYear(),ys=dated.map(b=>+b.buyDate.slice(0,4));
+    let y0=Math.min(...ys);const y1=Math.max(cy,...ys);const start=Math.max(y0,y1-11);
+    const before=dated.filter(b=>+b.buyDate.slice(0,4)<start).length;
+    let cum=before;const cols=[];
+    for(let y=start;y<=y1;y++){const n=dated.filter(b=>+b.buyDate.slice(0,4)===y).length;cum+=n;cols.push([y,n,cum])}
+    const mx=Math.max(1,...cols.map(c=>c[2]));
+    growth=`<div class="card"><h4>Wzrost kolekcji</h4>
+      <div class="cols var">${cols.map(([y,n,c])=>`<div class="col ${y===cy?'now':''}"><small>${c}</small><i style="height:${c/mx*100}%"></i><em>${cols.length>6?"'"+String(y).slice(2):y}</em></div>`).join('')}</div>
+      <p class="note">Liczba podręczników na koniec każdego roku, według daty zakupu. ${cols.filter(c=>c[1]).slice(-3).map(([y,n])=>`${y}: +${n}`).join(' · ')}${noDate?`. ${noDate} ${noDate===1?'pozycja nie ma':'pozycji nie ma'} daty zakupu i nie jest liczona.`:'.'}</p></div>`;
+  }else growth=`<div class="card"><h4>Wzrost kolekcji</h4><div class="bm">Wpisz daty zakupu w kartach książek, żeby zobaczyć, jak rosła kolekcja.</div></div>`;
+  const yr=mine.filter(b=>/^\d{4}$/.test(String(b.year||'').trim())).map(b=>({b,y:+String(b.year).trim()}));
+  let eds='';
+  if(yr.length){
+    const dec={};yr.forEach(({y})=>{const d=Math.floor(y/10)*10;dec[d]=(dec[d]||0)+1});
+    const ds=Object.keys(dec).map(Number).sort((a,b)=>a-b),all=[];for(let d=ds[0];d<=ds[ds.length-1];d+=10)all.push([d,dec[d]||0]);
+    const lbl=d=>d<2000?`lata ${String(d).slice(2)}.`:`${d}–${String(d+9).slice(2)}`;
+    const mx=Math.max(1,...all.map(a=>a[1]));
+    const old=yr.reduce((a,c)=>c.y<a.y?c:a),nw=yr.reduce((a,c)=>c.y>a.y?c:a);
+    eds=`<div class="card"><h4>Roczniki wydań</h4>
+      <div class="bm">Najstarszy: <b>${esc(old.b.title)}</b> (${esc(old.b.system)}, ${old.y})<br>Najnowszy: <b>${esc(nw.b.title)}</b> (${esc(nw.b.system)}, ${nw.y})</div>
+      ${hbars(all.map(([d,n])=>[lbl(d),n,'var(--sea)']),v=>v+'')}
+      ${mine.length-yr.length?`<p class="note">${mine.length-yr.length} ${mine.length-yr.length===1?'pozycja nie ma':'pozycji nie ma'} roku wydania.</p>`:''}</div>`;
+  }else eds=`<div class="card"><h4>Roczniki wydań</h4><div class="bm">Wpisz rok wydania w kartach książek (albo zeskanuj ISBN), żeby zobaczyć roczniki.</div></div>`;
+  return `<h3 class="month" style="margin-top:22px">Kolekcja w czasie</h3>`+growth+eds;
 }
 $('#statsBody').onclick=e=>{const b=e.target.closest('[data-m]');if(b){sMetric=b.dataset.m;renderStats()}};
 $('#yPrev').onclick=()=>{sYear--;renderStats()};
