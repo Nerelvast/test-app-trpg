@@ -132,6 +132,25 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .seg button{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--field);cursor:pointer;font-weight:600;font-size:14px}
 .seg button.on{background:var(--wine);color:#fff;border-color:var(--wine)}
 .top .icon+.icon{margin-left:-2px}
+.sumrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+.viewbtn{min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;font-weight:600;color:var(--ink)}
+.viewbtn[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
+.gridv{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:12px 10px;margin-bottom:6px}
+.tile{border:0;background:transparent;padding:0;text-align:left;cursor:pointer;color:var(--ink);position:relative}
+.tile .cv{display:block;width:100%;aspect-ratio:3/4;border-radius:8px;object-fit:cover;box-shadow:0 2px 6px #0003;background:var(--line)}
+.tile .ph{display:flex;align-items:flex-end;padding:8px;color:#fff;font:600 13px/1.2 Georgia,serif;overflow:hidden}
+.tile .tt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.25;margin-top:5px}
+.tile .bd{position:absolute;top:6px;left:6px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:9px;background:#fff;color:#1c1720;box-shadow:0 1px 3px #0004}
+.tile .bd.want{background:var(--sea);color:#fff}.tile .bd.lent{background:#c77d14;color:#fff}
+.bkbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:light-dark(#fff4d6,#3a2f12);border:1px solid light-dark(#ecd28a,#6b5520);border-radius:14px;padding:12px;margin-bottom:12px;font-size:15px}
+.bkbar #bkText{flex:1 1 200px}
+.bkbtns{display:flex;gap:8px}
+.bkbtns .btn{min-height:42px}
+.btn.bought{width:100%;margin-bottom:12px;background:var(--sea);border-color:var(--sea);color:#fff}
+.undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:21;display:none;align-items:center;gap:14px;background:var(--ink);color:var(--bg);padding:6px 6px 6px 16px;border-radius:12px;font-size:15px;box-shadow:0 6px 18px #0005;max-width:92vw}
+.undo.show{display:flex}
+.undo #undoText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.undo button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:9px;background:var(--sea);color:#fff;font-weight:700;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .chips:empty{display:none}
 .chips button{min-height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--field);cursor:pointer;font-size:15px}
@@ -182,6 +201,10 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 </header>
 
 <main>
+ <div class="bkbar" id="bkBar" hidden role="status">
+  <span id="bkText"></span>
+  <span class="bkbtns"><button type="button" class="btn pri" id="bkNow">Zrób kopię</button><button type="button" class="btn" id="bkLater">Później</button></span>
+ </div>
  <section id="vShelf">
   <div class="filters">
     <select id="fSys" aria-label="System"></select>
@@ -193,7 +216,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       <option value="year">Wg roku</option>
     </select>
   </div>
-  <div class="sum" id="sum"></div>
+  <div class="sumrow"><div class="sum" id="sum"></div><button class="viewbtn" id="viewBtn" type="button" aria-pressed="false">Okładki</button></div>
   <div id="list"></div>
  </section>
 
@@ -238,7 +261,6 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       <div><label for="p_hours">Czas gry (godz.)</label><input id="p_hours" inputmode="decimal" placeholder="np. 4 lub 3,5"></div>
       <div class="full"><label for="p_book">System *</label><select id="p_book" required></select><input type="hidden" id="p_system">
         <p class="note" id="p_bookHint" hidden>Na liście są Twoje podręczniki oznaczone jako „Podręcznik główny”. Brakuje systemu? Dodaj jego podręcznik główny na półce.</p></div>
-      <div class="full"><label for="p_campaign">Kampania / przygoda</label><input id="p_campaign" list="campList" placeholder="np. Wewnętrzny Wróg, Curse of Strahd"></div>
       <div><label for="p_role">Moja rola</label><select id="p_role"><option value="gm">Mistrz Gry</option><option value="player">Gracz</option></select></div>
       <div><label for="p_mode">Gdzie</label><select id="p_mode"><option>Przy stole</option><option>Online</option><option>Konwent</option></select></div>
       <div class="full"><label>Kto grał</label><div class="chips" id="p_chips"></div><input type="hidden" id="p_players"></div>
@@ -251,7 +273,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     </div>
   </form>
 </div>
-<datalist id="campList"></datalist><datalist id="plList"></datalist>
+<datalist id="plList"></datalist>
 
 <div class="sheet" id="personSheet" role="dialog" aria-modal="true" aria-labelledby="peTitle">
   <form class="panel" id="peform" autocomplete="off">
@@ -270,6 +292,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 
 <div class="sheet" id="editSheet" role="dialog" aria-modal="true" aria-labelledby="edTitle">
   <form class="panel" id="form" autocomplete="off">
+    <button type="button" class="btn bought" id="boughtBtn" hidden>Kupiłem — przenieś na półkę</button>
     <h3><span id="edTitle">Nowy podręcznik</span><button type="button" class="x" data-close aria-label="Zamknij">×</button></h3>
     <div class="grid">
       <div class="full"><label for="title">Tytuł *</label><input id="title" required></div>
@@ -280,7 +303,10 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       <div><label for="format">Format</label><select id="format"><option>Papier</option><option>PDF</option><option>Papier + PDF</option></select></div>
       <div><label for="lang">Język</label><select id="lang"><option>polski</option><option>angielski</option><option>niemiecki</option><option>inny</option></select></div>
       <div><label for="status">Status</label><select id="status"><option value="own">Mam</option><option value="want">Chcę kupić</option><option value="lent">Pożyczony komuś</option></select></div>
-      <div id="lentWrap"><label for="lentTo">Komu pożyczony</label><input id="lentTo" list="plList"></div>
+      <div id="lentWrap" class="full"><div class="grid">
+        <div><label for="lentTo">Komu pożyczony</label><input id="lentTo" list="plList"></div>
+        <div><label for="lentDate">Od kiedy</label><input id="lentDate" type="date"></div>
+      </div></div>
       <div><label for="cond">Stan</label><select id="cond"><option value="">—</option><option>Nowy / folia</option><option>Bardzo dobry</option><option>Dobry</option><option>Używany</option><option>Zniszczony</option></select></div>
       <div><label for="year">Rok wydania</label><input id="year" inputmode="numeric" maxlength="4"></div>
       <div class="full"><label for="isbn">ISBN</label>
@@ -288,7 +314,8 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
           <button type="button" class="btn" id="isbnScan" aria-label="Skanuj kod">Skanuj</button>
           <button type="button" class="btn" id="isbnLook">Pobierz dane</button></div>
         <p class="note" id="isbnMsg"></p></div>
-      <div><label for="price">Cena (zł)</label><input id="price" inputmode="decimal"></div>
+      <div><label for="price">Cena zakupu (zł)</label><input id="price" inputmode="decimal"></div>
+      <div><label for="buyDate">Data zakupu</label><input id="buyDate" type="date"></div>
       <div class="full"><label for="loc">Gdzie stoi</label><input id="loc" list="locList" placeholder="np. regał 2, półka górna"></div>
       <div class="full"><label for="notes">Notatki</label><textarea id="notes" placeholder="Autografy, errata, braki, mapy w środku…"></textarea></div>
       <div class="full"><label>Okładka</label>
@@ -311,6 +338,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <h3><span id="mTitle">Kolekcja</span><button type="button" class="x" data-close aria-label="Zamknij">×</button></h3>
     <div class="stats" id="stats"></div>
     <button class="btn" id="expJson">Zapisz kopię zapasową (.json)</button>
+    <p class="note" id="lastBk" style="margin:-2px 2px 10px"></p>
     <button class="btn" id="impJson">Wczytaj kopię zapasową</button>
     <input type="file" id="impFile" accept=".json,application/json" hidden>
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
@@ -343,6 +371,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 </div>
 
 <div id="toast" role="status"></div>
+<div class="undo" id="undo" role="status"><span id="undoText"></span><button type="button" id="undoBtn">Cofnij</button></div>
 
 <datalist id="sysList"></datalist><datalist id="edList"></datalist><datalist id="pubList"></datalist><datalist id="locList"></datalist>
 
@@ -362,14 +391,14 @@ const DB={db:null,
   async set(v){if(this.db){try{this.db.transaction('kv','readwrite').objectStore('kv').put(v,'books');return}catch(e){}}
     try{localStorage.setItem('trpg-books',JSON.stringify(v))}catch(e){toast('Nie udało się zapisać — zrób kopię zapasową!')}}
 };
-const save=()=>{DB.set(books);scheduleAutosave()};
+const save=()=>{DB.set(books);scheduleAutosave();markDirty()};
 /* sesje trzymane pod osobnym kluczem */
 DB.getK=function(k){if(this.db)return new Promise(r=>{try{const t=this.db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>r(t.result||null);t.onerror=()=>r(null)}catch(e){r(null)}});
   try{return JSON.parse(localStorage.getItem('trpg-'+k))}catch(e){return null}};
 DB.setK=function(k,v){if(this.db){try{this.db.transaction('kv','readwrite').objectStore('kv').put(v,k);return}catch(e){}}
   try{localStorage.setItem('trpg-'+k,JSON.stringify(v))}catch(e){toast('Nie udało się zapisać — zrób kopię zapasową!')}};
-let plays=[];const savePlays=()=>{DB.setK('plays',plays);scheduleAutosave()};
-let players=[];const savePlayers=()=>{DB.setK('players',players);scheduleAutosave()};
+let plays=[];const savePlays=()=>{DB.setK('plays',plays);scheduleAutosave();markDirty()};
+let players=[];const savePlayers=()=>{DB.setK('players',players);scheduleAutosave();markDirty()};
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2400)}
 function hue(s){let h=0;for(const c of String(s).toLowerCase())h=(h*31+c.charCodeAt(0))%360;return h}
@@ -382,8 +411,6 @@ function fillLists(){
   [['#edList','edition'],['#pubList','publisher'],['#locList','loc']].forEach(([id,k])=>$(id).innerHTML=uniq(k).map(v=>`<option value="${esc(v)}">`).join(''));
   const sys=[...new Set([...books.map(b=>b.system),...plays.map(p=>p.system)].map(s=>(s||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));
   $('#sysList').innerHTML=sys.map(v=>`<option value="${esc(v)}">`).join('');
-  const camp=[...new Set([...plays.map(p=>p.campaign),...books.filter(b=>/Przygoda/.test(b.type)).map(b=>b.title)].map(s=>(s||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));
-  $('#campList').innerHTML=camp.map(v=>`<option value="${esc(v)}">`).join('');
   $('#plList').innerHTML=players.map(p=>`<option value="${esc(p.name)}">`).join('');
 }
 function filtered(){
@@ -400,19 +427,29 @@ function filtered(){
 function card(b){
   const meta=[b.edition,b.type,b.publisher,b.year].filter(Boolean).map(esc).join(' · ');
   const tags=[b.format,b.lang!=='polski'?b.lang:'',b.cond,b.loc?'📍 '+b.loc:''].filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join('')+
-    (b.status!=='own'?`<span class="tag ${b.status}">${esc(STATUS[b.status])}${b.status==='lent'&&b.lentTo?': '+esc(b.lentTo):''}</span>`:'');
+    (b.status!=='own'?`<span class="tag ${b.status}">${esc(STATUS[b.status])}${b.status==='lent'&&b.lentTo?': '+esc(b.lentTo):''}${b.status==='lent'&&b.lentDate?' · '+esc(daysTxt(b.lentDate)):''}</span>`:'');
   return `<button class="book" data-id="${esc(b.id)}"><span class="spine" style="background:hsl(${hue(b.system)} 55% 38%)"></span>${b.photo?`<img class="cover" src="${esc(b.photo)}" alt="">`:''}
   <span class="binfo"><span class="bt">${esc(b.title)}</span><span class="bm" style="display:block">${state.sort==='sys'?'':esc(b.system)+(meta?' · ':'')}${meta}</span><span class="tags">${tags}</span></span></button>`;
 }
+let gridView=false;try{gridView=localStorage.getItem('trpg-grid')==='1'}catch(e){}
+function tile(b){
+  const bd=b.status==='want'?'<span class="bd want">Chcę</span>':b.status==='lent'?'<span class="bd lent">Pożyczony</span>':'';
+  const cv=b.photo?`<img class="cv" src="${esc(b.photo)}" alt="" loading="lazy">`:`<span class="cv ph" style="background:linear-gradient(160deg,hsl(${hue(b.system)} 50% 42%),hsl(${hue(b.system)} 55% 24%))">${esc(b.system)}</span>`;
+  return `<button class="tile book-t" data-id="${esc(b.id)}" aria-label="${esc(b.title)}">${bd}${cv}<span class="tt">${esc(b.title)}</span></button>`;
+}
+function syncViewBtn(){$('#viewBtn').setAttribute('aria-pressed',gridView);$('#viewBtn').textContent=gridView?'Lista':'Okładki'}
+$('#viewBtn').onclick=()=>{gridView=!gridView;try{localStorage.setItem('trpg-grid',gridView?'1':'0')}catch(e){}syncViewBtn();render()};
+syncViewBtn();
 function render(){
   const r=filtered(),L=$('#list');
   $('#hdr').textContent=books.length?`${books.filter(b=>b.status!=='want').length} na półce · ${books.filter(b=>b.status==='want').length} na liście życzeń`:'Twoja półka z podręcznikami';
   $('#sum').textContent=books.length?`Pokazano ${r.length} z ${books.length}`:'';
   if(!books.length){L.innerHTML=`<div class="empty"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M50 8 88 30v40L50 92 12 70V30z"/><path d="M50 8 30 58h40zM12 30l18 28M88 30 70 58M30 58 50 92l20-34M12 70l18-12M88 70 70 58"/></svg><b>Półka jest pusta</b>Dodaj pierwszy podręcznik przyciskiem „Dodaj”.</div>`;return}
   if(!r.length){L.innerHTML=`<div class="empty"><b>Nic nie pasuje</b>Zmień wyszukiwanie lub filtry.</div>`;return}
-  if(state.sort!=='sys'){L.innerHTML=r.map(card).join('');return}
+  const wrap=a=>gridView?`<div class="gridv">${a.map(tile).join('')}</div>`:a.map(card).join('');
+  if(state.sort!=='sys'){L.innerHTML=wrap(r);return}
   const g={};r.forEach(b=>(g[b.system]=g[b.system]||[]).push(b));
-  L.innerHTML=Object.entries(g).map(([s,a])=>`<section class="group"><h2>${esc(s)}<span>${a.length}</span></h2>${a.map(card).join('')}</section>`).join('');
+  L.innerHTML=Object.entries(g).map(([s,a])=>`<section class="group"><h2>${esc(s)}<span>${a.length}</span></h2>${wrap(a)}</section>`).join('');
 }
 const refresh=()=>{fillLists();render();if(view==='plays')renderPlays();if(view==='stats')renderStats();if(view==='people')renderPeople()};
 
@@ -448,20 +485,20 @@ function renderPlays(){
   const g={};r.forEach(p=>(g[p.date.slice(0,7)]=g[p.date.slice(0,7)]||[]).push(p));
   L.innerHTML=Object.entries(g).map(([m,a])=>`<section><div class="month">${MONF[+m.slice(5)-1]} ${m.slice(0,4)}<span>${a.length} ${sesje(a.length)} · ${fmtH(a.reduce((s,p)=>s+hrs(p),0))} h</span></div>${a.map(p=>{
     const meta=[p.role==='gm'?'MG':'Gracz',hrs(p)?fmtH(hrs(p))+' h':'',p.mode!=='Przy stole'?p.mode:''].filter(Boolean).map(esc).join(' · ');
-    return `<button class="play" data-id="${esc(p.id)}"><span class="pday" style="border-color:hsl(${hue(p.system)} 55% 38%)"><b>${+p.date.slice(8)}</b><span>${MON[+p.date.slice(5,7)-1]}</span></span><span class="binfo" style="padding:0"><span class="bt">${esc(p.system)}${p.campaign?' — '+esc(p.campaign):''}</span><span class="bm" style="display:block">${meta}${p.rating?' · '+'★'.repeat(+p.rating):''}</span>${p.players?`<span class="bm" style="display:block">👥 ${esc(p.players)}</span>`:''}</span></button>`}).join('')}</section>`).join('');
+    return `<button class="play" data-id="${esc(p.id)}"><span class="pday" style="border-color:hsl(${hue(p.system)} 55% 38%)"><b>${+p.date.slice(8)}</b><span>${MON[+p.date.slice(5,7)-1]}</span></span><span class="binfo" style="padding:0"><span class="bt">${esc(p.system)}</span><span class="bm" style="display:block">${meta}${p.rating?' · '+'★'.repeat(+p.rating):''}</span>${p.players?`<span class="bm" style="display:block">👥 ${esc(p.players)}</span>`:''}</span></button>`}).join('')}</section>`).join('');
 }
 $('#pYear').onchange=e=>{pst.year=e.target.value;renderPlays()};
 $('#pSys').onchange=e=>{pst.sys=e.target.value;renderPlays()};
 
 /* ---------- sesje: formularz ---------- */
-const PF=['date','hours','system','campaign','role','mode','players','notes'];
+const PF=['date','hours','system','role','mode','players','notes'];
 let pEdit=null,rating=0;
 function drawStars(){$('#p_stars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${n<=rating?'on':''}" aria-label="${n} na 5">★</button>`).join('')}
 $('#p_stars').onclick=e=>{const b=e.target.closest('button');if(!b)return;rating=+b.dataset.n===rating?0:+b.dataset.n;drawStars()};
 function editPlay(p){
   pEdit=p?p.id:null;$('#plTitle').textContent=p?'Edytuj sesję':'Nowa sesja';$('#pDel').hidden=!p;
   const last=[...plays].sort((a,b)=>b.date.localeCompare(a.date))[0];
-  const d=p||{date:today(),role:last?last.role:'gm',mode:'Przy stole',system:pst.sys||(last?last.system:''),campaign:pst.sys&&last&&last.system!==pst.sys?'':(last?last.campaign:''),players:last&&(!pst.sys||last.system===pst.sys)?last.players:'',hours:''};
+  const d=p||{date:today(),role:last?last.role:'gm',mode:'Przy stole',system:pst.sys||(last?last.system:''),players:last&&(!pst.sys||last.system===pst.sys)?last.players:'',hours:''};
   PF.forEach(k=>$('#p_'+k).value=d[k]??'');rating=p?+p.rating||0:0;drawStars();
   fillBookPick(p?p.bookId:(last&&!pst.sys?last.bookId:''),d.system);drawChips();open('#playSheet');
 }
@@ -475,7 +512,8 @@ $('#pform').onsubmit=e=>{
   else{plays.push({...d,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now()});toast('Sesja zapisana')}
   savePlays();close($('#playSheet'));refresh();
 };
-$('#pDel').onclick=()=>confirmBox('Usunąć tę sesję?',()=>{plays=plays.filter(p=>p.id!==pEdit);savePlays();close($('#playSheet'));refresh();toast('Usunięto')});
+$('#pDel').onclick=()=>{const i=plays.findIndex(x=>x.id===pEdit);if(i<0)return;const[p]=plays.splice(i,1);savePlays();close($('#playSheet'));refresh();
+  showUndo(`Usunięto sesję z ${dpl(p.date)}`,()=>{plays.splice(Math.min(i,plays.length),0,p);savePlays();refresh()})};
 
 const coreBooks=()=>books.filter(b=>b.status!=='want'&&!isPending(b)&&b.type==='Podręcznik główny')
   .sort((a,b)=>a.system.localeCompare(b.system,'pl')||(a.edition||'').localeCompare(b.edition||'','pl')||a.title.localeCompare(b.title,'pl'));
@@ -492,6 +530,35 @@ function fillBookPick(selId,sysName){
   $('#p_bookHint').hidden=core.length>3;
 }
 $('#p_book').onchange=e=>{const v=e.target.value,b=books.find(x=>x.id===v);$('#p_system').value=b?b.system:v==='__legacy'?e.target.selectedOptions[0].dataset.sys:''};
+
+/* pole kampanii usunięte w 1.7 — stare wpisy trafiają na początek notatek */
+function migrateCampaigns(){let ch=false;plays.forEach(p=>{if(p.campaign&&String(p.campaign).trim()){const c='Kampania: '+String(p.campaign).trim();if(!String(p.notes||'').includes(c))p.notes=p.notes?c+'\n'+p.notes:c;ch=true}if('campaign' in p){delete p.campaign;ch=true}});if(ch)savePlays()}
+
+/* ---------- daty, cofanie, przypomnienie o kopii ---------- */
+function daysSince(d){const t=new Date(d+'T00:00:00');if(isNaN(t))return null;return Math.max(0,Math.round((new Date(today()+'T00:00:00')-t)/864e5))}
+function daysTxt(d){const n=daysSince(d);if(n===null)return'';return n===0?'od dziś':n===1?'od wczoraj':`od ${n} dni`}
+let undoFn=null,undoT=0;
+function showUndo(text,fn){undoFn=fn;$('#undoText').textContent=text;$('#undo').classList.add('show');clearTimeout(undoT);undoT=setTimeout(hideUndo,7000)}
+function hideUndo(){$('#undo').classList.remove('show');undoFn=null}
+$('#undoBtn').onclick=()=>{const f=undoFn;hideUndo();if(f){f();toast('Przywrócono')}};
+
+let bk={last:0,since:0,count:0,snooze:0},bkReady=false;
+const DAY=864e5;
+function markDirty(){if(!bkReady)return;if(!bk.count)bk.since=Date.now();bk.count++;DB.setK('bk',bk);updBk()}
+const zmian=n=>n===1?'zmiana':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?'zmiany':'zmian';
+function updBk(){
+  const now=Date.now(),due=!NATIVE&&bk.count>0&&now-bk.since>=7*DAY&&now>=bk.snooze;
+  $('#bkBar').hidden=!due;
+  if(due){const d=Math.floor((now-(bk.last||bk.since))/DAY);$('#bkText').textContent=bk.last?`Ostatnia kopia zapasowa ${d} dni temu. Od tego czasu: ${bk.count} ${zmian(bk.count)}.`:`Nie masz jeszcze kopii zapasowej, a w aplikacji jest ${bk.count} ${zmian(bk.count)}. Zrób kopię, żeby nic nie przepadło.`}
+  const n=bk.last?Math.floor((now-bk.last)/DAY):null;
+  $('#lastBk').textContent=bk.last?`Ostatnia kopia: ${n===0?'dziś':n===1?'wczoraj':n+' dni temu'}${bk.count?` · od tego czasu ${bk.count} ${zmian(bk.count)}`:''}.`:'Nie zrobiono jeszcze żadnej kopii.';
+}
+async function doBackup(){
+  const ok=await deliver(`biblioteka-trpg-${stamp()}.json`,JSON.stringify({app:'biblioteka-trpg',v:4,books,plays,players},null,1),'application/json');
+  if(ok){bk={last:Date.now(),since:0,count:0,snooze:0};DB.setK('bk',bk);updBk()}
+}
+$('#bkNow').onclick=doBackup;
+$('#bkLater').onclick=()=>{bk.snooze=Date.now()+2*DAY;DB.setK('bk',bk);updBk();toast('Przypomnę za 2 dni')};
 
 /* ---------- gracze ---------- */
 const splitNames=v=>[...new Set(String(v||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean))];
@@ -532,8 +599,8 @@ function editPerson(p){
   if(p){const st=personStats(p.name);
     $('#peStats').innerHTML=`<div class="pstat"><h5>Wspólne granie</h5>${st.ps.length?`${st.ps.length} ${sesje(st.ps.length)} · ${fmtH(st.h)} godz. · pierwsza ${dpl(st.ps[st.ps.length-1].date)}`:'Jeszcze bez sesji.'}
       ${st.sys.length?`<h5>Systemy</h5>${st.sys.map(([s,n])=>`${esc(s)} (${n})`).join(', ')}`:''}
-      ${st.lent.length?`<h5>Ma pożyczone</h5><ul>${st.lent.map(b=>`<li>${esc(b.title)}</li>`).join('')}</ul>`:''}
-      ${st.ps.length?`<h5>Ostatnie sesje</h5><ul>${st.ps.slice(0,5).map(x=>`<li>${dpl(x.date)} — ${esc(x.system)}${x.campaign?', '+esc(x.campaign):''}</li>`).join('')}</ul>`:''}</div>`}
+      ${st.lent.length?`<h5>Ma pożyczone</h5><ul>${st.lent.map(b=>`<li>${esc(b.title)}${b.lentDate?' — '+esc(daysTxt(b.lentDate)):''}</li>`).join('')}</ul>`:''}
+      ${st.ps.length?`<h5>Ostatnie sesje</h5><ul>${st.ps.slice(0,5).map(x=>`<li>${dpl(x.date)} — ${esc(x.system)}</li>`).join('')}</ul>`:''}</div>`}
   else $('#peStats').innerHTML='';
   open('#personSheet');if(!p)setTimeout(()=>$('#pe_name').focus(),50);
 }
@@ -548,7 +615,8 @@ $('#peform').onsubmit=e=>{e.preventDefault();
   else{players.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,note,added:Date.now()});toast('Dodano gracza');
     if($('#playSheet').classList.contains('open'))$('#p_players').value=[...splitNames($('#p_players').value),name].join(', ')}
   savePlayers();close($('#personSheet'));refresh();if($('#playSheet').classList.contains('open'))drawChips()};
-$('#peDel').onclick=()=>{const p=players.find(x=>x.id===peEdit);confirmBox(`Usunąć gracza „${p.name}”? Jego imię zostanie w historii sesji.`,()=>{players=players.filter(x=>x.id!==peEdit);savePlayers();close($('#personSheet'));refresh();toast('Usunięto')})};
+$('#peDel').onclick=()=>{const i=players.findIndex(x=>x.id===peEdit);if(i<0)return;const[p]=players.splice(i,1);savePlayers();close($('#personSheet'));refresh();
+  showUndo(`Usunięto gracza ${p.name}`,()=>{players.splice(Math.min(i,players.length),0,p);savePlayers();refresh()})};
 
 /* ---------- statystyki ---------- */
 let sYear=new Date().getFullYear(),sMetric='n';
@@ -557,15 +625,13 @@ function hbars(rows,unit){const mx=Math.max(1,...rows.map(r=>r[1]));
 function renderStats(){
   $('#yLabel').textContent=sYear;
   const B=$('#statsBody'),Y=plays.filter(p=>p.date.startsWith(String(sYear)));
-  if(!plays.length){B.innerHTML=`<div class="empty"><b>Brak danych</b>Statystyki pojawią się po zapisaniu pierwszych sesji.</div>`;return}
+  if(!plays.length){B.innerHTML=`<div class="card"><h4>Sesje</h4><div class="bm">Statystyki sesji pojawią się po zapisaniu pierwszej sesji.</div></div>`+collectionStats();return}
   const H=Y.reduce((s,p)=>s+hrs(p),0),gm=Y.filter(p=>p.role==='gm').length;
   const m=Array.from({length:12},(_,i)=>{const a=Y.filter(p=>+p.date.slice(5,7)===i+1);return{n:a.length,h:a.reduce((s,p)=>s+hrs(p),0)}});
   const val=x=>sMetric==='n'?x.n:x.h,mx=Math.max(1,...m.map(val));
   const now=new Date(),curM=now.getFullYear()===sYear?now.getMonth():-1;
   const bySys={};Y.forEach(p=>{const o=bySys[p.system]=bySys[p.system]||{n:0,h:0};o.n++;o.h+=hrs(p)});
   const sysRows=Object.entries(bySys).sort((a,b)=>val(b[1])-val(a[1])||b[1].n-a[1].n).slice(0,8).map(([s,o])=>[s,val(o),`hsl(${hue(s)} 55% 38%)`]);
-  const byCamp={};Y.filter(p=>p.campaign).forEach(p=>{const k=p.campaign;byCamp[k]=(byCamp[k]||0)+1});
-  const campRows=Object.entries(byCamp).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([c,n])=>[c,n]);
   const ppl={};Y.forEach(p=>(p.players||'').split(/[,;]+/).map(s=>s.trim()).filter(Boolean).forEach(n=>ppl[n]=(ppl[n]||0)+1));
   const pplRows=Object.entries(ppl).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([c,n])=>[c,n,'var(--wine2)']);
   const best=m.reduce((bi,x,i)=>val(x)>val(m[bi])?i:bi,0);
@@ -586,9 +652,34 @@ function renderStats(){
     ${Y.length?`<p class="note">Najaktywniejszy miesiąc: ${MONF[best].toLowerCase()} (${unitF(val(m[best]))}). Średnio ${fmtH(Y.length/Math.max(1,(curM>=0?curM+1:12)-m.findIndex(x=>x.n>0)))} sesji miesięcznie (licząc od pierwszej sesji w roku).</p>`:`<p class="note">Brak sesji w tym roku.</p>`}
   </div>
   ${sysRows.length?`<div class="card"><h4>Systemy</h4>${hbars(sysRows,unitF)}</div>`:''}
-  ${campRows.length?`<div class="card"><h4>Kampanie i przygody</h4>${hbars(campRows,v=>v+' '+sesje(v))}</div>`:''}
   ${pplRows.length?`<div class="card"><h4>Najczęściej przy stole</h4>${hbars(pplRows,v=>v+'×')}</div>`:''}
-  <div class="card"><h4>Od początku</h4><div class="bm">${all} ${sesje(all)} · ${fmtH(allH)} godz. · ${new Set(plays.map(p=>p.system)).size} systemów · pierwsza sesja ${esc([...plays].sort((a,b)=>a.date.localeCompare(b.date))[0].date.split('-').reverse().join('.'))}</div></div>`;
+  <div class="card"><h4>Sesje od początku</h4><div class="bm">${all} ${sesje(all)} · ${fmtH(allH)} godz. · ${new Set(plays.map(p=>p.system)).size} systemów · pierwsza sesja ${esc([...plays].sort((a,b)=>a.date.localeCompare(b.date))[0].date.split('-').reverse().join('.'))}</div></div>`+collectionStats();
+}
+const zl=v=>Math.round(v).toLocaleString('pl-PL')+' zł';
+const priceOf=b=>parseFloat(String(b.price||'').replace(',','.').replace(/[^\d.]/g,''))||0;
+function collectionStats(){
+  const mine=books.filter(b=>b.status!=='want');
+  if(!mine.length)return`<h3 class="month" style="margin-top:22px">Kolekcja</h3><div class="card"><div class="bm">Dodaj podręczniki na półkę, żeby zobaczyć wydatki i wartość kolekcji.</div></div>`;
+  const Yb=mine.filter(b=>String(b.buyDate||'').startsWith(String(sYear)));
+  const spent=Yb.reduce((s,b)=>s+priceOf(b),0),value=mine.reduce((s,b)=>s+priceOf(b),0);
+  const mm=Array.from({length:12},(_,i)=>Yb.filter(b=>+b.buyDate.slice(5,7)===i+1).reduce((s,b)=>s+priceOf(b),0));
+  const mx=Math.max(1,...mm),curM=new Date().getFullYear()===sYear?new Date().getMonth():-1;
+  const bySys={};mine.forEach(b=>bySys[b.system]=(bySys[b.system]||0)+priceOf(b));
+  const sysRows=Object.entries(bySys).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([s,v])=>[s,v,`hsl(${hue(s)} 55% 38%)`]);
+  const noDate=mine.filter(b=>!b.buyDate).length,noPrice=mine.filter(b=>!priceOf(b)).length;
+  const short=v=>v>=1000?(Math.round(v/100)/10).toString().replace('.',',')+'k':String(Math.round(v));
+  return `<h3 class="month" style="margin-top:22px">Kolekcja</h3>
+  <div class="kpis">
+    <div class="kpi"><b>${Yb.length}</b><span>kupionych w ${sYear}</span></div>
+    <div class="kpi"><b>${zl(spent)}</b><span>wydane w ${sYear}</span></div>
+    <div class="kpi"><b>${mine.length}</b><span>na półce</span></div>
+    <div class="kpi"><b>${zl(value)}</b><span>wartość kolekcji</span></div>
+  </div>
+  <div class="card"><h4>Wydatki miesiąc po miesiącu</h4>
+    <div class="cols">${mm.map((v,i)=>`<div class="col ${i===curM?'now':''}"><small>${v?short(v):''}</small><i style="height:${v/mx*100}%"></i><em>${MON[i].slice(0,3)}</em></div>`).join('')}</div>
+    <p class="note">${Yb.length?`Kwoty w zł, według daty zakupu.`:`Brak zakupów z datą w ${sYear}.`}${noDate?` ${noDate} ${noDate===1?'pozycja nie ma':'pozycji nie ma'} daty zakupu.`:''}</p>
+  </div>
+  ${sysRows.length?`<div class="card"><h4>Wartość według systemów</h4>${hbars(sysRows,zl)}${noPrice?`<p class="note">${noPrice} ${noPrice===1?'pozycja nie ma':'pozycji nie ma'} ceny.</p>`:''}</div>`:''}`;
 }
 $('#statsBody').onclick=e=>{const b=e.target.closest('[data-m]');if(b){sMetric=b.dataset.m;renderStats()}};
 $('#yPrev').onclick=()=>{sYear--;renderStats()};
@@ -601,22 +692,24 @@ document.querySelectorAll('.sheet').forEach(s=>{s.addEventListener('click',e=>{i
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const s=[...document.querySelectorAll('.sheet.open')].pop();if(s)close(s)}});
 function confirmBox(text,ok){$('#cfText').textContent=text;$('#cfOk').onclick=()=>{close($('#confirmSheet'));ok()};open('#confirmSheet')}
 
-const F=['title','system','edition','type','publisher','format','lang','status','lentTo','cond','year','isbn','price','loc','notes'];
+const F=['title','system','edition','type','publisher','format','lang','status','lentTo','cond','year','isbn','price','loc','notes','buyDate','lentDate'];
 $('#type').innerHTML=TYPES.map(t=>`<option>${t}</option>`).join('');
 function setPhoto(p){photo=p||'';$('#prev').src=photo||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('#photoDel').hidden=!photo}
 function lentVis(){$('#lentWrap').style.display=$('#status').value==='lent'?'':'none'}
-$('#status').onchange=lentVis;
+$('#status').onchange=()=>{if($('#status').value==='lent'&&!$('#lentDate').value)$('#lentDate').value=today();lentVis()};
 function edit(b){
   editId=b?b.id:null;$('#edTitle').textContent=b?'Edytuj podręcznik':'Nowy podręcznik';$('#delBtn').hidden=!b;
   const d=b||{type:'Podręcznik główny',format:'Papier',lang:'polski',status:state.s==='want'?'want':'own',system:state.sys};
-  F.forEach(k=>$('#'+k).value=d[k]??'');setPhoto(d.photo);lentVis();$('#isbnMsg').textContent='';open('#editSheet');
+  F.forEach(k=>$('#'+k).value=d[k]??'');setPhoto(d.photo);lentVis();$('#isbnMsg').textContent='';$('#boughtBtn').hidden=!(b&&b.status==='want');open('#editSheet');
   if(!b)setTimeout(()=>$('#title').focus(),50);
 }
 $('#addBtn').onclick=()=>view==='plays'?editPlay():view==='people'?editPerson():edit();
-$('#list').onclick=e=>{const c=e.target.closest('.book');if(c)edit(books.find(b=>b.id===c.dataset.id))};
+$('#list').onclick=e=>{const c=e.target.closest('.book,.tile');if(c)edit(books.find(b=>b.id===c.dataset.id))};
 $('#form').onsubmit=e=>{
   e.preventDefault();const d={};F.forEach(k=>d[k]=$('#'+k).value.trim());d.photo=photo;
-  if(d.status!=='lent')d.lentTo='';else if(d.lentTo)addPlayers([d.lentTo]);
+  if(d.status!=='lent'){d.lentTo='';d.lentDate=''}else{if(d.lentTo)addPlayers([d.lentTo]);if(!d.lentDate)d.lentDate=today()}
+  const prev=editId&&books.find(b=>b.id===editId);
+  if(d.status!=='want'&&prev&&prev.status==='want'&&!d.buyDate)d.buyDate=today();
   if(editId){Object.assign(books.find(b=>b.id===editId),d);toast('Zapisano zmiany')}
   else{
     const dup=books.find(b=>b.title.toLowerCase()===d.title.toLowerCase()&&b.system.toLowerCase()===d.system.toLowerCase()&&b.status!=='want');
@@ -625,7 +718,12 @@ $('#form').onsubmit=e=>{
   }
   save();close($('#editSheet'));refresh();
 };
-$('#delBtn').onclick=()=>{const b=books.find(x=>x.id===editId);confirmBox(`Usunąć „${b.title}”?`,()=>{books=books.filter(x=>x.id!==editId);save();close($('#editSheet'));refresh();toast('Usunięto')})};
+$('#delBtn').onclick=()=>{const i=books.findIndex(x=>x.id===editId);if(i<0)return;const[b]=books.splice(i,1);save();close($('#editSheet'));refresh();
+  showUndo(`Usunięto „${b.title}”`,()=>{books.splice(Math.min(i,books.length),0,b);save();refresh()})};
+$('#boughtBtn').onclick=()=>{const b=books.find(x=>x.id===editId);if(!b)return;
+  b.status='own';if(!b.buyDate)b.buyDate=today();save();refresh();
+  $('#status').value='own';$('#buyDate').value=b.buyDate;lentVis();$('#boughtBtn').hidden=true;
+  toast('Przeniesiono na półkę. Możesz dopisać cenę.');setTimeout(()=>{$('#price').scrollIntoView({block:'center'});$('#price').focus()},300)};
 
 /* zdjęcie okładki: zmniejszone do ~320 px, żeby nie zapchać pamięci */
 $('#photoBtn').onclick=()=>$('#file').click();
@@ -646,27 +744,27 @@ $('#fSort').onchange=e=>{state.sort=e.target.value;render()};
 $('#menuBtn').onclick=()=>{
   const own=books.filter(b=>b.status!=='want'),val=own.reduce((s,b)=>s+(parseFloat(String(b.price).replace(',','.'))||0),0);
   $('#stats').innerHTML=`<div class="stat"><b>${own.length}</b><span>podręczników</span></div><div class="stat"><b>${new Set(own.map(b=>b.system)).size}</b><span>systemów</span></div><div class="stat"><b>${Math.round(val)}</b><span>zł wartości</span></div><div class="stat"><b>${plays.length}</b><span>zapisanych sesji</span></div><div class="stat"><b>${fmtH(plays.reduce((s,p)=>s+hrs(p),0))}</b><span>godzin gry</span></div>`;
-  $('#copybox').style.display='none';open('#menuSheet');
+  $('#copybox').style.display='none';updBk();open('#menuSheet');
 };
 async function deliver(name,text,mime){
-  if(NATIVE){try{await writeDoc('eksport/'+name,text);toast('Zapisano w: Dokumenty/'+DIR+'/eksport/'+name)}catch(e){toast('Nie udało się zapisać pliku: '+(e.message||e))}return}
+  if(NATIVE){try{await writeDoc('eksport/'+name,text);toast('Zapisano w: Dokumenty/'+DIR+'/eksport/'+name);return true}catch(e){toast('Nie udało się zapisać pliku: '+(e.message||e))}return false}
   const blob=new Blob([text],{type:mime}),file=new File([blob],name,{type:mime});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}
-  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Zapisano plik '+name)}catch(e){}
-  const box=$('#copybox');box.value=text;box.style.display='block';
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return true}}catch(e){if(e.name==='AbortError')return false}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Zapisano plik '+name);return true}catch(e){}
+  const box=$('#copybox');box.value=text;box.style.display='block';return false;
 }
 const stamp=()=>new Date().toISOString().slice(0,10);
-$('#expJson').onclick=()=>deliver(`biblioteka-trpg-${stamp()}.json`,JSON.stringify({app:'biblioteka-trpg',v:3,books,plays,players},null,1),'application/json');
+$('#expJson').onclick=doBackup;
 $('#expCsv').onclick=()=>{
-  const H=['Tytuł','System','Edycja','Typ','Wydawca','Format','Język','Status','Komu pożyczony','Stan','Rok','ISBN','Cena','Gdzie stoi','Notatki'];
+  const H=['Tytuł','System','Edycja','Typ','Wydawca','Format','Język','Status','Komu pożyczony','Stan','Rok','ISBN','Cena zakupu','Gdzie stoi','Notatki','Data zakupu','Pożyczony od'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=books.map(b=>F.map(k=>q(k==='status'?STATUS[b[k]]:b[k])).join(';'));
   deliver(`biblioteka-trpg-${stamp()}.csv`,'﻿'+[H.map(q).join(';'),...rows].join('\r\n'),'text/csv');
 };
 $('#expPlaysCsv').onclick=()=>{
-  const H=['Data','System','Kampania / przygoda','Rola','Gdzie','Godziny','Kto grał','Ocena','Notatki'];
+  const H=['Data','System','Rola','Gdzie','Godziny','Kto grał','Ocena','Notatki'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const rows=[...plays].sort((a,b)=>a.date.localeCompare(b.date)).map(p=>[p.date,p.system,p.campaign,p.role==='gm'?'MG':'Gracz',p.mode,String(p.hours||'').replace('.',','),p.players,p.rating||'',p.notes].map(q).join(';'));
+  const rows=[...plays].sort((a,b)=>a.date.localeCompare(b.date)).map(p=>[p.date,p.system,p.role==='gm'?'MG':'Gracz',p.mode,String(p.hours||'').replace('.',','),p.players,p.rating||'',p.notes].map(q).join(';'));
   deliver(`sesje-trpg-${stamp()}.csv`,'﻿'+[H.map(q).join(';'),...rows].join('\r\n'),'text/csv');
 };
 $('#impJson').onclick=()=>$('#impFile').click();
@@ -674,7 +772,7 @@ function parseBackup(d){
   const arr=Array.isArray(d)?d:d&&d.books;if(!Array.isArray(arr))throw 0;
   const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const clean=arr.filter(b=>b&&b.title&&b.system).map(b=>{const o={id:String(b.id||nid()),added:+b.added||Date.now(),photo:typeof b.photo==='string'&&b.photo.startsWith('data:image/')?b.photo:''};F.forEach(k=>o[k]=String(b[k]??''));if(!STATUS[o.status])o.status='own';return o});
-  const PK=['date','hours','system','campaign','role','mode','players','notes'];
+  const PK=['date','hours','system','campaign','role','mode','players','notes']; /* campaign: tylko ze starych kopii, przenoszone do notatek */
   const cleanP=Array.isArray(d.plays)?d.plays.filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&p.system).map(p=>{const o={id:String(p.id||nid()),added:+p.added||Date.now(),rating:Math.min(5,Math.max(0,+p.rating||0))};PK.forEach(k=>o[k]=String(p[k]??''));if(o.role!=='player')o.role='gm';return o}):null;
   const cleanPl=Array.isArray(d.players)?d.players.filter(p=>p&&p.name).map(p=>({id:String(p.id||nid()),name:String(p.name).slice(0,80),note:String(p.note??''),added:+p.added||Date.now()})):null;
   return{clean,cleanP,cleanPl};
@@ -683,7 +781,7 @@ function askRestore(d,question){
   const{clean,cleanP,cleanPl}=parseBackup(d);
   confirmBox(question(clean.length,cleanP?cleanP.length:0),async()=>{
     if(NATIVE&&(books.length||plays.length)){try{await writeDoc('kopie/przed-wczytaniem-'+today()+'.json',payload())}catch(e){}}
-    books=clean;save();if(cleanP){plays=cleanP;savePlays()}if(cleanPl){players=cleanPl;savePlayers()}else if(cleanP){addPlayers(cleanP.flatMap(p=>splitNames(p.players)))}close($('#menuSheet'));refresh();toast('Wczytano kopię')});
+    books=clean;save();if(cleanP){plays=cleanP;migrateCampaigns();savePlays()}if(cleanPl){players=cleanPl;savePlayers()}else if(cleanP){addPlayers(cleanP.flatMap(p=>splitNames(p.players)))}close($('#menuSheet'));refresh();toast('Wczytano kopię')});
 }
 $('#impFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();
   r.onload=()=>{try{askRestore(JSON.parse(r.result),(n,m)=>`Wczytać ${n} podręczników${m?` i ${m} sesji`:''}? Obecne dane zostaną zastąpione.`)}
@@ -862,8 +960,12 @@ $('#bulkLook').onclick=async()=>{
 
 /* ---------- start ---------- */
 (async()=>{await DB.open();books=(await DB.get())||[];plays=(await DB.getK('plays'))||[];players=(await DB.getK('players'))||[];
+  migrateCampaigns();
   if(!(await DB.getK('playersInit'))){addPlayers([...plays.flatMap(p=>splitNames(p.players)),...books.filter(b=>b.status==='lent').map(b=>b.lentTo).filter(Boolean)]);DB.setK('playersInit',1)}
-  refresh();nativeStart();
+  bk=Object.assign({last:0,since:0,count:0,snooze:0},(await DB.getK('bk'))||{});
+  if(!bk.last&&!bk.count&&(books.length||plays.length))bk={last:0,since:Date.now(),count:books.length+plays.length,snooze:0};
+  bkReady=true;DB.setK('bk',bk);
+  refresh();updBk();nativeStart();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   try{if(!NATIVE&&'serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 })();
