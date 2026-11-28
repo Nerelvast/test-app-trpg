@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="1.9.1">
+<meta name="app-version" content="1.9.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -360,7 +360,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <button class="btn" id="bulkLook" hidden></button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 1.9.1</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 1.9.2</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -986,20 +986,34 @@ $('#snapFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if
 
 /* wyszukiwanie w bazach: Biblioteka Narodowa, Google Books, Open Library */
 const LANG={pl:'polski',pol:'polski',en:'angielski',eng:'angielski',de:'niemiecki',ger:'niemiecki',deu:'niemiecki'};
-function getJSON(url,ms=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
-  return fetch(url,{signal:c.signal}).then(r=>{clearTimeout(t);if(!r.ok)throw new Error(r.status);return r.json()})}
+/* błędy z czytelnym opisem, żeby było wiadomo, co poszło nie tak */
+async function getJSON(url,ms=12000){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);let r;
+  try{r=await fetch(url,{signal:c.signal,cache:'no-store'})}
+  catch(e){clearTimeout(t);throw new Error(e.name==='AbortError'?'brak odpowiedzi':'połączenie zablokowane')}
+  clearTimeout(t);
+  if(!r.ok)throw new Error(r.status===429?'limit zapytań (429)':'błąd serwera '+r.status);
+  try{return await r.json()}catch(e){throw new Error('nieczytelna odpowiedź')}
+}
 const yearOf=v=>(String(v||'').match(/\d{4}/)||[''])[0];
-async function fromBN(n){const d=await getJSON(`https://data.bn.org.pl/api/institutions/bibs.json?isbnIssn=${n}&limit=1`);const b=d&&d.bibs&&d.bibs[0];if(!b)return null;
+async function fromBN(n){let d=await getJSON(`https://data.bn.org.pl/api/institutions/bibs.json?isbnIssn=${n}&limit=1`);let b=d&&d.bibs&&d.bibs[0];
+  if(!b){d=await getJSON(`https://data.bn.org.pl/api/networks/bibs.json?isbnIssn=${n}&limit=1`);b=d&&d.bibs&&d.bibs[0]}if(!b)return null;
   return{src:'Biblioteka Narodowa',title:String(b.title||'').split(' / ')[0].replace(/\s*:\s*/g,': ').replace(/[\s.:;,/]+$/,''),publisher:String(b.publisher||'').replace(/[\s.:;,]+$/,''),year:yearOf(b.publicationYear),lang:LANG[String(b.language||'').toLowerCase().slice(0,3)]||(b.language==='polski'?'polski':''),authors:String(b.author||'')}}
 async function fromGB(n){const d=await getJSON(`https://www.googleapis.com/books/v1/volumes?q=isbn:${n}`);const v=d&&d.items&&d.items[0]&&d.items[0].volumeInfo;if(!v)return null;
   return{src:'Google Books',title:[v.title,v.subtitle].filter(Boolean).join(': '),publisher:v.publisher||'',year:yearOf(v.publishedDate),lang:LANG[v.language]||'',authors:(v.authors||[]).join(', '),cover:v.imageLinks&&(v.imageLinks.thumbnail||v.imageLinks.smallThumbnail||'').replace(/^http:/,'https:')}}
 async function fromOL(n){const d=await getJSON(`https://openlibrary.org/api/books?bibkeys=ISBN:${n}&format=json&jscmd=data`);const v=d&&d['ISBN:'+n];if(!v)return null;
   return{src:'Open Library',title:[v.title,v.subtitle].filter(Boolean).join(': '),publisher:(v.publishers&&v.publishers[0]&&v.publishers[0].name)||'',year:yearOf(v.publish_date),lang:'',authors:(v.authors||[]).map(a=>a.name).join(', '),cover:v.cover&&(v.cover.medium||v.cover.small)}}
+/* wynik: {data|null, anyAnswer, report} — odróżnia „nie ma w bazach” od „brak połączenia” */
+const SRC=['Biblioteka Narodowa','Google Books','Open Library'];
 async function lookup(n){
-  const r=(await Promise.allSettled([fromBN(n),fromGB(n),fromOL(n)])).map(x=>x.status==='fulfilled'?x.value:null).filter(Boolean);
-  const failedAll=r.length===0;if(failedAll)return null;
+  const all=await Promise.allSettled([fromBN(n),fromGB(n),fromOL(n)]);
+  const st=all.map((x,i)=>({src:SRC[i],state:x.status==='rejected'?'error':x.value&&x.value.title?'found':'empty',why:x.status==='rejected'?(x.reason&&x.reason.message)||'błąd':''}));
+  const r=all.filter(x=>x.status==='fulfilled'&&x.value&&x.value.title).map(x=>x.value);
+  const report=st.map(x=>`${x.src}: ${x.state==='found'?'znaleziono':x.state==='empty'?'brak tej książki':x.why}`).join(' · ');
+  const anyAnswer=st.some(x=>x.state!=='error');
+  if(!r.length)return{data:null,anyAnswer,report};
   const pick=k=>(r.find(x=>x[k])||{})[k]||'';
-  return{title:pick('title'),publisher:pick('publisher'),year:pick('year'),lang:pick('lang'),authors:pick('authors'),cover:pick('cover'),src:[...new Set(r.map(x=>x.src))].join(', ')};
+  return{data:{title:pick('title'),publisher:pick('publisher'),year:pick('year'),lang:pick('lang'),authors:pick('authors'),cover:pick('cover'),src:r.map(x=>x.src).join(', ')},anyAnswer,report};
 }
 async function coverData(url){if(!url)return'';try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);const r=await fetch(url,{signal:c.signal});clearTimeout(t);if(!r.ok)return'';
   const img=await createImageBitmap(await r.blob());if(img.width<20)return'';const k=Math.min(1,320/Math.max(img.width,img.height)),cn=document.createElement('canvas');
@@ -1012,9 +1026,9 @@ async function fillForm(n){
   const dup=findByIsbn(n);if(dup&&dup.id!==editId)msg.textContent=`Uwaga: masz już tę książkę — „${dup.title}”.`;
   if(navigator.onLine===false){msg.textContent=(dup?msg.textContent+' ':'')+'Brak internetu — zapisz z numerem ISBN, a dane pobierzesz później (menu ☰ → Uzupełnij dane).';if(!$('#title').value)$('#title').value=PENDING+n+')';return}
   msg.textContent='Szukam w bazach…';
-  const r=await lookup(n);
-  if(!r){msg.textContent='Nie udało się połączyć z bazami — dane pobierzesz później.';if(!$('#title').value)$('#title').value=PENDING+n+')';return}
-  if(!r.title){msg.textContent='Nie znaleziono tej książki w bazach — uzupełnij ręcznie.';return}
+  const L=await lookup(n),r=L.data;
+  if(!r&&!L.anyAnswer){msg.textContent=`Nie udało się połączyć z bazami — dane pobierzesz później. (${L.report})`;if(!$('#title').value)$('#title').value=PENDING+n+')';return}
+  if(!r){msg.textContent=`Nie znaleziono tej książki w bazach — uzupełnij ręcznie. (${L.report})`;if($('#title').value.startsWith(PENDING))$('#title').value='';return}
   const t=$('#title');if(!t.value||t.value.startsWith(PENDING))t.value=r.title;
   if(!$('#publisher').value&&r.publisher)$('#publisher').value=r.publisher;
   if(!$('#year').value&&r.year)$('#year').value=r.year;
@@ -1040,7 +1054,7 @@ $('#bulkLook').onclick=async()=>{
   if(navigator.onLine===false){toast('Brak internetu — spróbuj później');return}
   const list=books.filter(isPending);let ok=0;$('#bulkLook').disabled=true;
   for(const b of list){$('#bulkLook').textContent=`Szukam… ${ok}/${list.length}`;
-    const r=await lookup(normIsbn(b.isbn));if(r&&r.title){b.title=r.title;b.publisher=b.publisher||r.publisher;b.year=b.year||r.year;if(r.lang)b.lang=r.lang;if(!b.notes&&r.authors)b.notes='Autorzy: '+r.authors;if(!b.photo&&r.cover)b.photo=await coverData(r.cover);ok++}}
+    const r=(await lookup(normIsbn(b.isbn))).data;if(r&&r.title){b.title=r.title;b.publisher=b.publisher||r.publisher;b.year=b.year||r.year;if(r.lang)b.lang=r.lang;if(!b.notes&&r.authors)b.notes='Autorzy: '+r.authors;if(!b.photo&&r.cover)b.photo=await coverData(r.cover);ok++}}
   $('#bulkLook').disabled=false;save();refresh();updBulk();toast(`Uzupełniono ${ok} z ${list.length}`);
 };
 
