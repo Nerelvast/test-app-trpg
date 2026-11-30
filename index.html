@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.0.1">
+<meta name="app-version" content="2.1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -132,6 +132,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .seg{display:flex;gap:6px;margin-bottom:10px}
 .seg button{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--field);cursor:pointer;font-weight:600;font-size:14px}
 .seg button.on{background:var(--wine);color:#fff;border-color:var(--wine)}
+.stabs{margin:2px 0 14px}.stabs button{min-height:46px;font-size:15px}
 .top .icon+.icon{margin-left:-2px}
 .syncbox{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
 .syncbox .sb-t{display:flex;flex-direction:column;min-width:0}
@@ -257,6 +258,10 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
  </section>
 
  <section id="vStats" hidden>
+  <div class="seg stabs" id="statTabs" role="tablist">
+    <button type="button" role="tab" data-t="sess">Rozegrane sesje</button>
+    <button type="button" role="tab" data-t="lib">Biblioteka</button>
+  </div>
   <div class="yearnav">
     <button class="btn" id="yPrev" aria-label="Poprzedni rok">‹</button>
     <b id="yLabel"></b>
@@ -367,7 +372,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.0.1</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.1.0</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -662,10 +667,14 @@ $('#peDel').onclick=()=>{const i=players.findIndex(x=>x.id===peEdit);if(i<0)retu
 let sYear=new Date().getFullYear(),sMetric='n';
 function hbars(rows,unit){const mx=Math.max(1,...rows.map(r=>r[1]));
   return rows.map(([n,v,c])=>`<div class="hrow"><span class="nm">${esc(n)}</span><span class="bar"><i style="width:${Math.max(2,v/mx*100)}%;background:${c||'var(--sea)'}"></i></span><span class="v">${unit(v)}</span></div>`).join('')}
+let sTab='sess';try{if(localStorage.getItem('trpg-stab')==='lib')sTab='lib'}catch(e){}
+$('#statTabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;sTab=b.dataset.t;try{localStorage.setItem('trpg-stab',sTab)}catch(x){}renderStats()};
 function renderStats(){
   $('#yLabel').textContent=sYear;
+  document.querySelectorAll('#statTabs button').forEach(b=>{const on=b.dataset.t===sTab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
   const B=$('#statsBody'),Y=plays.filter(p=>p.date.startsWith(String(sYear)));
-  if(!plays.length){B.innerHTML=`<div class="card"><h4>Sesje</h4><div class="bm">Statystyki sesji pojawią się po zapisaniu pierwszej sesji.</div></div>`+collectionStats();return}
+  if(sTab==='lib'){B.innerHTML=collectionStats().replace('<h3 class="month" style="margin-top:22px">Kolekcja</h3>','');return}
+  if(!plays.length){B.innerHTML=`<div class="card"><h4>Sesje</h4><div class="bm">Statystyki sesji pojawią się po zapisaniu pierwszej sesji.</div></div>`;return}
   const H=Y.reduce((s,p)=>s+hrs(p),0),gm=Y.filter(p=>p.role==='gm').length;
   const m=Array.from({length:12},(_,i)=>{const a=Y.filter(p=>+p.date.slice(5,7)===i+1);return{n:a.length,h:a.reduce((s,p)=>s+hrs(p),0)}});
   const val=x=>sMetric==='n'?x.n:x.h,mx=Math.max(1,...m.map(val));
@@ -693,7 +702,7 @@ function renderStats(){
   </div>
   ${sysRows.length?`<div class="card"><h4>Systemy</h4>${hbars(sysRows,unitF)}</div>`:''}
   ${pplRows.length?`<div class="card"><h4>Najczęściej przy stole</h4>${hbars(pplRows,v=>v+'×')}</div>`:''}
-  <div class="card"><h4>Sesje od początku</h4><div class="bm">${all} ${sesje(all)} · ${fmtH(allH)} godz. · ${new Set(plays.map(p=>p.system)).size} systemów · pierwsza sesja ${esc([...plays].sort((a,b)=>a.date.localeCompare(b.date))[0].date.split('-').reverse().join('.'))}</div></div>`+collectionStats();
+  <div class="card"><h4>Sesje od początku</h4><div class="bm">${all} ${sesje(all)} · ${fmtH(allH)} godz. · ${new Set(plays.map(p=>p.system)).size} systemów · pierwsza sesja ${esc([...plays].sort((a,b)=>a.date.localeCompare(b.date))[0].date.split('-').reverse().join('.'))}</div></div>`;
 }
 const zl=v=>Math.round(v).toLocaleString('pl-PL')+' zł';
 const priceOf=b=>parseFloat(String(b.price||'').replace(',','.').replace(/[^\d.]/g,''))||0;
