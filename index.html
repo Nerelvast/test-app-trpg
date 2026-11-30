@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.0.0">
+<meta name="app-version" content="2.0.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -137,7 +137,8 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .syncbox .sb-t{display:flex;flex-direction:column;min-width:0}
 .syncbox .sb-t span{font-size:13px;color:var(--mute)}
 .syncbox .sb-t span.err{color:var(--warn)}
-.syncbox .btn{min-height:42px;flex:none}
+.menu .syncbox .btn{min-height:42px;flex:none;width:auto;margin:0;padding:0 16px;text-align:center}
+.syncbox .sb-t{flex:1}
 #syMsg.err{color:var(--warn)}#syMsg.ok{color:var(--sea)}
 .sumrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
 .viewbtn{min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;font-weight:600;color:var(--ink)}
@@ -366,7 +367,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.0.0</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.0.1</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -1128,6 +1129,7 @@ function updSync(state){
   st.classList.toggle('err',!!sync.err&&!state);
   st.textContent=state||(!on?'wyłączona':sync.err?'⚠ '+sync.err:sync.last?`włączona · ostatnio ${syncAgo()}`:'włączona');
   $('#syncOpen').textContent=on?'Ustawienia':'Ustaw';
+  if(!NATIVE)$('#saveNote').textContent=on?`Dane są zapisane na tym urządzeniu i synchronizowane z Twoim prywatnym repozytorium ${sync.repo} na GitHubie.`:'Wszystko jest zapisane tylko na tym urządzeniu. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.';
   $('#syOff').hidden=!on;$('#syNow').hidden=!on;$('#syConnect').textContent=on?'Zapisz i synchronizuj':'Połącz i synchronizuj';
   const msg=$('#syMsg');if($('#syncSheet').classList.contains('open')){msg.className='note'+(sync.err&&!state?' err':(!state&&sync.last?' ok':''));msg.textContent=state||(sync.err?sync.err:sync.last?`Zsynchronizowano ${syncAgo()}. Repozytorium: ${sync.repo}`:'')}
 }
