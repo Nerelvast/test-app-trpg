@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.1.0">
+<meta name="app-version" content="2.2.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -141,6 +141,18 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .menu .syncbox .btn{min-height:42px;flex:none;width:auto;margin:0;padding:0 16px;text-align:center}
 .syncbox .sb-t{flex:1}
 #syMsg.err{color:var(--warn)}#syMsg.ok{color:var(--sea)}
+.combo{position:relative}
+.grid .combo input{padding-right:48px}
+.combo .cbtn{position:absolute;right:1px;top:1px;bottom:1px;width:46px;border:0;border-radius:0 10px 10px 0;background:transparent;color:var(--mute);cursor:pointer;display:grid;place-items:center}
+.combo .cbtn svg{width:20px;height:20px;transition:transform .15s}
+.combo.open .cbtn svg{transform:rotate(180deg)}
+.cpop{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:6;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px #0005;max-height:250px;overflow-y:auto;padding:4px}
+.cpop button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border:0;background:transparent;text-align:left;border-radius:8px;font-size:16px;cursor:pointer;color:var(--ink)}
+.cpop button:hover,.cpop button:focus-visible{background:var(--field)}
+.cpop button.cur{font-weight:700;color:var(--sea)}
+.cpop button span{color:var(--mute);font-size:13px;white-space:nowrap}
+.cpop .cnone{padding:10px 12px;color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){.combo .cbtn svg{transition:none}}
 .sumrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
 .viewbtn{min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;font-weight:600;color:var(--ink)}
 .viewbtn[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
@@ -372,7 +384,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.1.0</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.2.1</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -1168,6 +1180,42 @@ $('#syOff').onclick=()=>confirmBox('Odłączyć synchronizację na tym urządzen
 window.addEventListener('online',()=>scheduleSync(1000));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkRemote()});
 setInterval(checkRemote,60000);
+
+/* ---------- listy rozwijane z wcześniej wpisanymi wartościami ---------- */
+const COMBO={system:'systemy',edition:'edycje',publisher:'wydawcy',loc:'miejsca',lentTo:'osoby'};
+const COMBO_G={system:'systemów',edition:'edycji',publisher:'wydawców',loc:'miejsc',lentTo:'osób'};
+function comboValues(id){
+  const sys=$('#system').value.trim(),cnt=new Map(),add=(v,bonus,real)=>{v=String(v||'').trim();if(!v)return;const o=cnt.get(v)||{w:0,n:0};o.w+=1+(bonus||0);if(real!==false)o.n++;cnt.set(v,o)};
+  if(id==='system'){books.forEach(b=>add(b.system));plays.forEach(p=>add(p.system,-1,false))}
+  else if(id==='edition'){const same=books.filter(b=>b.system===sys&&b.edition);(same.length?same:books).forEach(b=>add(b.edition))}
+  else if(id==='publisher'){books.forEach(b=>add(b.publisher))}
+  else if(id==='loc'){books.forEach(b=>add(b.loc))}
+  else if(id==='lentTo'){players.forEach(p=>add(p.name,-1,false));books.forEach(b=>add(b.lentTo))}
+  return[...cnt.keys()].sort((a,b)=>a.localeCompare(b,'pl')).map(v=>[v]);
+}
+function closeCombos(except){document.querySelectorAll('.combo.open').forEach(c=>{if(c!==except){c.classList.remove('open');const p=c.querySelector('.cpop');if(p)p.remove()}})}
+function openCombo(wrap,filter){
+  closeCombos(wrap);const inp=wrap.querySelector('input'),id=inp.id,cur=inp.value.trim(),q=filter?cur.toLocaleLowerCase('pl'):'';
+  let vals=comboValues(id);if(q)vals=vals.filter(([v])=>v.toLocaleLowerCase('pl').includes(q)&&v!==cur);
+  if(filter&&!vals.length){closeCombos();return}
+  let pop=wrap.querySelector('.cpop');if(!pop){pop=document.createElement('div');pop.className='cpop';pop.setAttribute('role','listbox');wrap.appendChild(pop)}
+  pop.innerHTML=vals.length?vals.slice(0,80).map(([v])=>`<button type="button" role="option" data-v="${esc(v)}" class="${v===cur?'cur':''}">${esc(v)}</button>`).join(''):`<div class="cnone">Brak zapisanych ${COMBO_G[id]} — wpisz pierwszą wartość.</div>`;
+  wrap.classList.add('open');
+}
+Object.keys(COMBO).forEach(id=>{
+  const inp=$('#'+id);inp.removeAttribute('list');inp.setAttribute('autocomplete','off');
+  const wrap=document.createElement('div');wrap.className='combo';inp.parentNode.insertBefore(wrap,inp);wrap.appendChild(inp);
+  const btn=document.createElement('button');btn.type='button';btn.className='cbtn';btn.setAttribute('aria-label','Pokaż listę: '+COMBO[id]);btn.tabIndex=-1;
+  btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  wrap.appendChild(btn);
+  btn.addEventListener('click',()=>{wrap.classList.contains('open')?closeCombos():openCombo(wrap,false)});
+  inp.addEventListener('input',()=>openCombo(wrap,true));
+  inp.addEventListener('keydown',e=>{if(e.key==='Escape'&&wrap.classList.contains('open')){e.stopPropagation();closeCombos()}});
+  wrap.addEventListener('pointerdown',e=>{if(e.target.closest('.cpop'))e.preventDefault()});
+  wrap.addEventListener('click',e=>{const o=e.target.closest('.cpop [data-v]');if(!o)return;inp.value=o.dataset.v;closeCombos();inp.dispatchEvent(new Event('change',{bubbles:true}))});
+});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.combo'))closeCombos()});
+document.querySelectorAll('.sheet').forEach(sh=>new MutationObserver(()=>{if(!sh.classList.contains('open'))closeCombos()}).observe(sh,{attributes:true,attributeFilter:['class']}));
 
 /* ---------- start ---------- */
 (async()=>{await DB.open();books=(await DB.get())||[];plays=(await DB.getK('plays'))||[];players=(await DB.getK('players'))||[];
