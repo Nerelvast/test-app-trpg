@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="1.10.0">
+<meta name="app-version" content="2.0.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -133,6 +133,12 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .seg button{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--field);cursor:pointer;font-weight:600;font-size:14px}
 .seg button.on{background:var(--wine);color:#fff;border-color:var(--wine)}
 .top .icon+.icon{margin-left:-2px}
+.syncbox{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.syncbox .sb-t{display:flex;flex-direction:column;min-width:0}
+.syncbox .sb-t span{font-size:13px;color:var(--mute)}
+.syncbox .sb-t span.err{color:var(--warn)}
+.syncbox .btn{min-height:42px;flex:none}
+#syMsg.err{color:var(--warn)}#syMsg.ok{color:var(--sea)}
 .sumrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
 .viewbtn{min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;font-weight:600;color:var(--ink)}
 .viewbtn[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
@@ -352,6 +358,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
   <div class="panel menu">
     <h3><span id="mTitle">Kolekcja</span><button type="button" class="x" data-close aria-label="Zamknij">×</button></h3>
     <div class="stats" id="stats"></div>
+    <div class="syncbox"><div class="sb-t"><b>Synchronizacja</b><span id="syncState">wyłączona</span></div><button type="button" class="btn" id="syncOpen">Ustaw</button></div>
     <button class="btn" id="expJson">Zapisz kopię zapasową (.json)</button>
     <p class="note" id="lastBk" style="margin:-2px 2px 10px"></p>
     <button class="btn" id="impJson">Wczytaj kopię zapasową</button>
@@ -359,7 +366,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 1.10.0</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.0.0</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -376,6 +383,23 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     </div>
     <input type="file" id="snapFile" accept="image/*" capture="environment" hidden>
   </div>
+</div>
+
+<div class="sheet" id="syncSheet" role="dialog" aria-modal="true" aria-labelledby="syTitle">
+  <form class="panel" id="syform" autocomplete="off">
+    <h3><span id="syTitle">Synchronizacja</span><button type="button" class="x" data-close aria-label="Zamknij">×</button></h3>
+    <p class="note" style="margin:0 0 12px">Podręczniki, sesje i gracze synchronizują się między Twoimi urządzeniami przez prywatne repozytorium na GitHubie. Wpisz te same dane na telefonie i na komputerze.</p>
+    <div class="grid">
+      <div class="full"><label for="sy_repo">Repozytorium z danymi</label><input id="sy_repo" placeholder="np. jankowalski/biblioteka-dane" autocapitalize="off" spellcheck="false"></div>
+      <div class="full"><label for="sy_token">Token dostępu</label><div class="isbnrow"><input id="sy_token" type="password" placeholder="github_pat_…" autocapitalize="off" spellcheck="false"><button type="button" class="btn" id="sy_show">Pokaż</button></div></div>
+    </div>
+    <p class="note" id="syMsg"></p>
+    <div class="btns">
+      <button type="button" class="btn del" id="syOff" hidden>Odłącz</button>
+      <button type="button" class="btn" id="syNow" hidden>Synchronizuj teraz</button>
+      <button type="submit" class="btn pri" id="syConnect">Połącz i synchronizuj</button>
+    </div>
+  </form>
 </div>
 
 <div class="sheet" id="confirmSheet" role="alertdialog" aria-modal="true">
@@ -406,14 +430,14 @@ const DB={db:null,
   async set(v){if(this.db){try{this.db.transaction('kv','readwrite').objectStore('kv').put(v,'books');return}catch(e){}}
     try{localStorage.setItem('trpg-books',JSON.stringify(v))}catch(e){toast('Nie udało się zapisać — zrób kopię zapasową!')}}
 };
-const save=()=>{DB.set(books);scheduleAutosave();markDirty()};
+const save=()=>{const ch=track('books');DB.set(books);scheduleAutosave();markDirty();if(ch)scheduleSync()};
 /* sesje trzymane pod osobnym kluczem */
 DB.getK=function(k){if(this.db)return new Promise(r=>{try{const t=this.db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>r(t.result||null);t.onerror=()=>r(null)}catch(e){r(null)}});
   try{return JSON.parse(localStorage.getItem('trpg-'+k))}catch(e){return null}};
 DB.setK=function(k,v){if(this.db){try{this.db.transaction('kv','readwrite').objectStore('kv').put(v,k);return}catch(e){}}
   try{localStorage.setItem('trpg-'+k,JSON.stringify(v))}catch(e){toast('Nie udało się zapisać — zrób kopię zapasową!')}};
-let plays=[];const savePlays=()=>{DB.setK('plays',plays);scheduleAutosave();markDirty()};
-let players=[];const savePlayers=()=>{DB.setK('players',players);scheduleAutosave();markDirty()};
+let plays=[];const savePlays=()=>{const ch=track('plays');DB.setK('plays',plays);scheduleAutosave();markDirty();if(ch)scheduleSync()};
+let players=[];const savePlayers=()=>{const ch=track('players');DB.setK('players',players);scheduleAutosave();markDirty();if(ch)scheduleSync()};
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2400)}
 function hue(s){let h=0;for(const c of String(s).toLowerCase())h=(h*31+c.charCodeAt(0))%360;return h}
@@ -562,7 +586,7 @@ const DAY=864e5;
 function markDirty(){if(!bkReady)return;if(!bk.count)bk.since=Date.now();bk.count++;DB.setK('bk',bk);updBk()}
 const zmian=n=>n===1?'zmiana':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?'zmiany':'zmian';
 function updBk(){
-  const now=Date.now(),due=!NATIVE&&bk.count>0&&now-bk.since>=7*DAY&&now>=bk.snooze;
+  const now=Date.now(),syncOk=sync.repo&&sync.last&&!sync.err&&now-sync.last<7*DAY,due=!NATIVE&&!syncOk&&bk.count>0&&now-bk.since>=7*DAY&&now>=bk.snooze;
   $('#bkBar').hidden=!due;
   if(due){const d=Math.floor((now-(bk.last||bk.since))/DAY);$('#bkText').textContent=bk.last?`Ostatnia kopia zapasowa ${d} dni temu. Od tego czasu: ${bk.count} ${zmian(bk.count)}.`:`Nie masz jeszcze kopii zapasowej, a w aplikacji jest ${bk.count} ${zmian(bk.count)}. Zrób kopię, żeby nic nie przepadło.`}
   const n=bk.last?Math.floor((now-bk.last)/DAY):null;
@@ -999,6 +1023,141 @@ $('#scanTop').onclick=()=>{if(view!=='shelf')setView('shelf');startScan(onScanne
 $('#isbnScan').onclick=()=>startScan(n=>{$('#isbn').value=n;checkDup(n)});
 $('#isbn').addEventListener('change',()=>{const n=normIsbn($('#isbn').value);if(n)checkDup(n);else $('#isbnMsg').textContent=''});
 
+/* ---------- śledzenie zmian (do synchronizacji) ---------- */
+const KINDS=['books','plays','players'];
+const getArr=k=>k==='books'?books:k==='plays'?plays:players;
+let TR={books:new Map(),plays:new Map(),players:new Map()},trReady=false,tomb={books:{},plays:{},players:{}};
+function fp(r){const o={};Object.keys(r).sort().forEach(k=>{if(k!=='mod')o[k]=k==='photo'?(r.photo?r.photo.length+':'+r.photo.slice(-24):''):r[k]});return JSON.stringify(o)}
+function initTrack(){KINDS.forEach(k=>TR[k]=new Map(getArr(k).map(r=>[r.id,fp(r)])));trReady=true}
+function track(k){
+  if(!trReady)return false;const arr=getArr(k),m=TR[k],now=Date.now(),seen=new Set();let ch=false;
+  for(const r of arr){seen.add(r.id);const f=fp(r);if(m.get(r.id)!==f){r.mod=now;m.set(r.id,f);delete tomb[k][r.id];ch=true}}
+  for(const id of [...m.keys()])if(!seen.has(id)){m.delete(id);tomb[k][id]=now;ch=true}
+  if(ch)DB.setK('tomb',tomb);return ch;
+}
+
+/* ---------- synchronizacja przez prywatne repozytorium GitHub ---------- */
+let sync={repo:'',token:'',path:'biblioteka-ttrpg.json',commit:'',last:0,err:''};
+let syncing=false,syncAgain=false,syncT=0,syncErrShown=false,syncPending=false;
+const GH='https://api.github.com';
+function toB64(str){const by=new TextEncoder().encode(str);let bin='';for(let i=0;i<by.length;i+=0x8000)bin+=String.fromCharCode.apply(null,by.subarray(i,i+0x8000));return btoa(bin)}
+function fromB64(b){const bin=atob(String(b).replace(/\s/g,''));const by=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)by[i]=bin.charCodeAt(i);return new TextDecoder().decode(by)}
+async function gh(method,url,body,accept){
+  let r;try{r=await fetch(GH+url,{method,cache:'no-store',headers:Object.assign({'Authorization':'Bearer '+sync.token,'Accept':accept||'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined})}
+  catch(e){throw new Error('Brak połączenia z GitHubem — spróbuję ponownie, gdy będzie internet.')}
+  return r;
+}
+async function ghErr(r){
+  let m='';try{m=(await r.json()).message||''}catch(e){}
+  if(r.status===401)return new Error('Token jest nieprawidłowy albo wygasł. Wygeneruj nowy token na GitHubie i wpisz go tutaj.');
+  if(r.status===403&&/rate limit/i.test(m))return new Error('GitHub chwilowo ogranicza liczbę zapytań. Spróbuję później.');
+  if(r.status===403)return new Error('Token nie ma uprawnień do zapisu. Przy tokenie ustaw „Contents: Read and write”.');
+  if(r.status===404)return new Error('Nie znaleziono repozytorium. Sprawdź nazwę i czy token ma dostęp do tego repozytorium.');
+  return new Error('GitHub zwrócił błąd '+r.status+(m?': '+m:''));
+}
+const fileUrl=()=>`/repos/${sync.repo}/contents/${encodeURIComponent(sync.path)}`;
+async function fetchRemote(){
+  const r=await gh('GET',fileUrl());
+  if(r.status===404)return{sha:'',data:null};
+  if(!r.ok)throw await ghErr(r);
+  const j=await r.json();let text;
+  if(j.content&&j.encoding==='base64')text=fromB64(j.content);
+  else{const r2=await gh('GET',fileUrl(),null,'application/vnd.github.raw+json');if(!r2.ok)throw await ghErr(r2);text=await r2.text()}
+  let data;try{data=JSON.parse(text)}catch(e){throw new Error('Plik z danymi na GitHubie jest uszkodzony.')}
+  return{sha:j.sha,data};
+}
+async function latestCommit(){const r=await gh('GET',`/repos/${sync.repo}/commits?path=${encodeURIComponent(sync.path)}&per_page=1`);if(!r.ok)return'';const j=await r.json();return(j[0]&&j[0].sha)||''}
+function mergeKind(L,R,tl,tr){
+  const T=Object.assign({},tr);for(const id in tl)T[id]=Math.max(T[id]||0,tl[id]);
+  const map=new Map(),order=[];
+  for(const r of L){map.set(r.id,r);order.push(r.id)}
+  for(const r of R){if(!r||!r.id)continue;const cur=map.get(r.id);if(!cur){map.set(r.id,r);order.push(r.id)}else if((r.mod||0)>(cur.mod||0))map.set(r.id,r)}
+  const old=Date.now()-180*DAY;for(const id in T)if(T[id]<old)delete T[id];
+  return{arr:order.map(id=>map.get(id)).filter(r=>!(T[r.id]&&T[r.id]>=(r.mod||0))),tomb:T};
+}
+function canon(o){return JSON.stringify(KINDS.map(k=>(o[k]||[]).map(r=>r.id+':'+(r.mod||0)).sort()))+JSON.stringify(KINDS.map(k=>Object.entries((o.tomb||{})[k]||{}).sort()))}
+function cleanRemote(R){ /* dane z pliku traktujemy jak dane z kopii zapasowej */
+  const p=parseBackup({books:R.books||[],plays:R.plays||[],players:R.players||[]});
+  const keepMod=(src,arr)=>{const m=new Map((src||[]).map(r=>[String(r.id),+r.mod||0]));arr.forEach(r=>r.mod=m.get(r.id)||0);return arr};
+  const t=R.tomb||{},ct={};KINDS.forEach(k=>{ct[k]={};Object.entries(t[k]||{}).forEach(([id,v])=>{if(+v)ct[k][id]=+v})});
+  const pl=keepMod(R.plays,p.cleanP||[]);pl.forEach(x=>{if(!x.campaign)delete x.campaign});
+  return{books:keepMod(R.books,p.clean),plays:pl,players:keepMod(R.players,p.cleanPl||[]),tomb:ct};
+}
+async function doSync(manual){
+  if(!sync.repo||!sync.token)return;
+  if(syncing){syncAgain=true;return}
+  if(navigator.onLine===false){sync.err='';updSync('Brak internetu — zsynchronizuję, gdy wróci.');return}
+  syncing=true;updSync('Synchronizuję…');
+  try{
+    for(let attempt=0;attempt<3;attempt++){
+      const rem=await fetchRemote();
+      const R=rem.data?cleanRemote(rem.data):{books:[],plays:[],players:[],tomb:{books:{},plays:{},players:{}}};
+      const m={};KINDS.forEach(k=>m[k]=mergeKind(getArr(k),R[k],tomb[k],R.tomb[k]||{}));
+      const merged={app:'biblioteka-ttrpg',v:5,updated:new Date().toISOString(),books:m.books.arr,plays:m.plays.arr,players:m.players.arr,tomb:{books:m.books.tomb,plays:m.plays.tomb,players:m.players.tomb}};
+      const localNow={books,plays,players,tomb};
+      if(canon(localNow)!==canon(merged)){
+        books=merged.books;plays=merged.plays;players=merged.players;tomb=merged.tomb;
+        DB.set(books);DB.setK('plays',plays);DB.setK('players',players);DB.setK('tomb',tomb);
+        initTrack();refresh();scheduleAutosave();
+      }
+      if(rem.data&&canon(R)===canon(merged))break;
+      const body={message:`Synchronizacja z urządzenia: ${/Android|iPhone|Mobile/i.test(navigator.userAgent)?'telefon':'komputer'}`,content:toB64(JSON.stringify(merged))};
+      if(rem.sha)body.sha=rem.sha;
+      const r=await gh('PUT',fileUrl(),body);
+      if(r.status===409||r.status===422){if(attempt<2)continue}
+      if(!r.ok)throw await ghErr(r);
+      const j=await r.json();sync.commit=(j.commit&&j.commit.sha)||'';break;
+    }
+    if(!sync.commit)sync.commit=await latestCommit();
+    sync.last=Date.now();sync.err='';syncErrShown=false;syncPending=false;DB.setK('sync',sync);updSync();updBk();
+    if(manual)toast('Zsynchronizowano');
+  }catch(e){
+    sync.err=e.message||String(e);DB.setK('sync',sync);updSync();
+    if(manual||!syncErrShown){toast('Synchronizacja: '+sync.err);syncErrShown=true}
+  }finally{syncing=false;if(syncAgain){syncAgain=false;scheduleSync(1500)}}
+}
+function scheduleSync(ms){if(!sync.repo||!sync.token)return;syncPending=true;clearTimeout(syncT);syncT=setTimeout(()=>doSync(false),ms||4000)}
+async function checkRemote(){ /* lekki test, czy drugie urządzenie coś zmieniło */
+  if(!sync.repo||!sync.token||syncing||navigator.onLine===false||document.hidden)return;
+  if(syncPending||sync.err){doSync(false);return}
+  try{const c=await latestCommit();if(c&&c!==sync.commit)doSync(false)}catch(e){}
+}
+function syncAgo(){if(!sync.last)return'';const m=Math.round((Date.now()-sync.last)/60000);return m<1?'przed chwilą':m<60?`${m} min temu`:new Date(sync.last).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+function updSync(state){
+  const on=!!(sync.repo&&sync.token),st=$('#syncState');
+  st.classList.toggle('err',!!sync.err&&!state);
+  st.textContent=state||(!on?'wyłączona':sync.err?'⚠ '+sync.err:sync.last?`włączona · ostatnio ${syncAgo()}`:'włączona');
+  $('#syncOpen').textContent=on?'Ustawienia':'Ustaw';
+  $('#syOff').hidden=!on;$('#syNow').hidden=!on;$('#syConnect').textContent=on?'Zapisz i synchronizuj':'Połącz i synchronizuj';
+  const msg=$('#syMsg');if($('#syncSheet').classList.contains('open')){msg.className='note'+(sync.err&&!state?' err':(!state&&sync.last?' ok':''));msg.textContent=state||(sync.err?sync.err:sync.last?`Zsynchronizowano ${syncAgo()}. Repozytorium: ${sync.repo}`:'')}
+}
+$('#syncOpen').onclick=()=>{$('#sy_repo').value=sync.repo;$('#sy_token').value=sync.token;$('#sy_token').type='password';$('#sy_show').textContent='Pokaż';$('#syMsg').textContent='';open('#syncSheet');updSync()};
+$('#sy_show').onclick=()=>{const t=$('#sy_token');t.type=t.type==='password'?'text':'password';$('#sy_show').textContent=t.type==='password'?'Pokaż':'Ukryj'};
+function parseRepo(v){v=String(v||'').trim().replace(/^https?:\/\/(www\.)?github\.com\//i,'').replace(/\.git$/i,'').replace(/\/+$/,'');const m=v.match(/^([\w.-]+)\/([\w.-]+)/);return m?m[1]+'/'+m[2]:''}
+$('#syform').onsubmit=async e=>{
+  e.preventDefault();const msg=$('#syMsg');
+  const repo=parseRepo($('#sy_repo').value),token=$('#sy_token').value.trim();
+  if(!repo){msg.className='note err';msg.textContent='Wpisz repozytorium w formie: nazwa-użytkownika/nazwa-repozytorium.';return}
+  if(!token){msg.className='note err';msg.textContent='Wklej token dostępu z GitHuba.';return}
+  if(navigator.onLine===false){msg.className='note err';msg.textContent='Do połączenia potrzebny jest internet.';return}
+  const prev=Object.assign({},sync);sync.repo=repo;sync.token=token;
+  msg.className='note';msg.textContent='Sprawdzam dostęp do repozytorium…';
+  try{
+    const r=await gh('GET',`/repos/${repo}`);
+    if(!r.ok)throw await ghErr(r);
+    const j=await r.json();
+    if(!j.private){sync=prev;msg.className='note err';msg.textContent='To repozytorium jest publiczne, więc każdy mógłby zobaczyć Twoje dane. Zmień je na prywatne (Settings → Danger Zone → Change visibility) albo utwórz nowe, prywatne.';return}
+  }catch(err){sync=prev;msg.className='note err';msg.textContent=err.message;return}
+  if(prev.repo!==repo)sync.commit='';
+  sync.err='';DB.setK('sync',sync);$('#sy_repo').value=repo;
+  await doSync(true);
+};
+$('#syNow').onclick=()=>doSync(true);
+$('#syOff').onclick=()=>confirmBox('Odłączyć synchronizację na tym urządzeniu? Dane na tym urządzeniu i na GitHubie zostaną.',()=>{sync={repo:'',token:'',path:'biblioteka-ttrpg.json',commit:'',last:0,err:''};DB.setK('sync',sync);updSync();updBk();close($('#syncSheet'));toast('Synchronizacja wyłączona')});
+window.addEventListener('online',()=>scheduleSync(1000));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkRemote()});
+setInterval(checkRemote,60000);
+
 /* ---------- start ---------- */
 (async()=>{await DB.open();books=(await DB.get())||[];plays=(await DB.getK('plays'))||[];players=(await DB.getK('players'))||[];
   migrateCampaigns();
@@ -1006,7 +1165,11 @@ $('#isbn').addEventListener('change',()=>{const n=normIsbn($('#isbn').value);if(
   bk=Object.assign({last:0,since:0,count:0,snooze:0},(await DB.getK('bk'))||{});
   if(!bk.last&&!bk.count&&(books.length||plays.length))bk={last:0,since:Date.now(),count:books.length+plays.length,snooze:0};
   bkReady=true;DB.setK('bk',bk);
-  refresh();updBk();nativeStart();
+  tomb=Object.assign({books:{},plays:{},players:{}},(await DB.getK('tomb'))||{});
+  sync=Object.assign(sync,(await DB.getK('sync'))||{});
+  initTrack();
+  refresh();updBk();updSync();nativeStart();
+  if(sync.repo&&sync.token)doSync(false);
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   try{if(!NATIVE&&'serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 })();

@@ -1,0 +1,16 @@
+{
+  "name": "biblioteka-ttrpg",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Katalog podręczników TRPG i dziennik sesji — wersja na Androida",
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/cli": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/filesystem": "8.1.6"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0"
+  }
+}

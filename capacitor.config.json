@@ -1,0 +1,13 @@
+{
+  "appId": "pl.bibliotekatrpg.app",
+  "appName": "Biblioteka TTRPG",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#5e1b2d"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css"
+    }
+  }
+}

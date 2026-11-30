@@ -1,6 +1,6 @@
 {
-  "name": "Biblioteka TRPG",
-  "short_name": "Biblioteka TRPG",
+  "name": "Biblioteka TTRPG",
+  "short_name": "Biblioteka TTRPG",
   "description": "Katalog podręczników do gier fabularnych, działający offline",
   "lang": "pl",
   "start_url": "./",
