@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.3.2">
+<meta name="app-version" content="2.3.3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -157,8 +157,14 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .plancard .btns .btn,.plancard .btns a.btn{flex:1;min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;font-size:15px}
 .plancard a.gcal{background:var(--sea);border-color:var(--sea);color:#fff!important}
 .planmore{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
-.planmore button{display:flex;justify-content:space-between;gap:10px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;color:var(--ink);font-size:15px;text-align:left}
-.planmore button span{color:var(--mute);white-space:nowrap}
+.pmrow{display:flex;align-items:stretch;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px}
+.pmrow .pm-main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:48px;border:0;background:transparent;cursor:pointer;color:var(--ink);text-align:left;padding:0;font-size:15px}
+.pmrow .pm-main span{color:var(--mute);font-size:14px}
+.pmrow .pm-cal{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:10px;font-size:14px;font-weight:600;text-decoration:none;border:1px solid var(--sea);color:var(--sea)}
+.pmrow .pm-cal.done{border-color:var(--line);color:var(--mute);font-weight:500}
+.calst{display:inline-block;margin-top:8px;font-size:13px;font-weight:600;color:var(--sea)}
+.calst.warn{color:#c77d14}
+.btn.gcalbtn{flex:1;background:var(--sea);border-color:var(--sea);color:#fff}
 .toplist{margin:0;padding:0;list-style:none}
 .toplist li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
 .toplist li:last-child{border-bottom:0}
@@ -357,8 +363,11 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       <div class="full"><label for="pl_notes">Notatki</label><textarea id="pl_notes" placeholder="Co przygotować, kto przynosi kości…"></textarea></div>
     </div>
     <div class="btns">
+      <button type="button" class="btn gcalbtn" id="plSaveCal">Zapisz i dodaj do kalendarza</button>
+    </div>
+    <div class="btns" style="margin-top:8px">
       <button type="button" class="btn del" id="plDel" hidden>Usuń</button>
-      <button type="submit" class="btn pri">Zapisz plan</button>
+      <button type="submit" class="btn pri">Zapisz</button>
     </div>
   </form>
 </div>
@@ -439,7 +448,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.2</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.3</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -684,19 +693,25 @@ function renderPlanBox(){
       ${first.gm?`<div class="pp">MG: ${esc(first.gm===ME?'ja':first.gm)}</div>`:''}
       ${first.players?`<div class="pp">${esc(first.players)}</div>`:''}
       ${first.place?`<div class="pp">${esc(first.place)}</div>`:''}
+      ${calBadge(first)}
       <div class="btns">
-        <a class="btn gcal" href="${esc(gcalUrl(first))}" target="_blank" rel="noopener">Dodaj do Kalendarza Google</a>
+        <a class="btn gcal" data-gcal="${esc(first.id)}" href="${esc(gcalUrl(first))}" target="_blank" rel="noopener">${first.cal?'Dodaj ponownie do kalendarza':'Dodaj do Kalendarza Google'}</a>
       </div>
       <div class="btns" style="margin-top:6px">
         <button type="button" class="btn" data-plan-edit="${esc(first.id)}">Edytuj</button>
         <button type="button" class="btn" data-plan-done="${esc(first.id)}">Zapisz jako rozegraną</button>
       </div>
     </div>
-    ${rest.length?`<div class="planmore">${rest.map(p=>`<button type="button" data-plan-edit="${esc(p.id)}"><b>${esc(planWhen(p))}</b><span>${esc(sessLabel(p))}</span></button>`).join('')}</div>`:''}
+    ${rest.length?`<div class="planmore">${rest.map(p=>`<div class="pmrow"><button type="button" class="pm-main" data-plan-edit="${esc(p.id)}"><b>${esc(planWhen(p))}</b><span>${esc(sessLabel(p))}${p.cal?(calChanged(p)?' · ⚠ zmieniony po dodaniu do kalendarza':' · ✓ w kalendarzu'):''}</span></button><a class="pm-cal${p.cal&&!calChanged(p)?' done':''}" data-gcal="${esc(p.id)}" href="${esc(gcalUrl(p))}" target="_blank" rel="noopener">${p.cal?'Ponownie':'Do kalendarza'}</a></div>`).join('')}</div>`:''}
     <button type="button" class="btn planadd" id="planAdd">Zaplanuj kolejną sesję</button>`;
 }
 function daysTo(d){const n=Math.round((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);return n===1?'jutro':n<5?`za ${n} dni`:`za ${n} dni`}
+const planSig=p=>[p.date,p.time,p.dur,p.place,p.system,p.bookId,p.gm,p.players].join('|');
+const calChanged=p=>!!(p.cal&&p.cal.sig!==planSig(p));
+function calBadge(p){if(!p.cal)return'';return calChanged(p)?'<div class="calst warn">⚠ Plan zmieniony po dodaniu — popraw wydarzenie w kalendarzu</div>':`<div class="calst">✓ Dodano do kalendarza ${esc(dpl(new Date(p.cal.at).toISOString().slice(0,10)))}</div>`}
+function markCal(p){if(!p)return;p.cal={at:Date.now(),sig:planSig(p)};savePlans();setTimeout(renderPlanBox,300)}
 $('#planBox').addEventListener('click',e=>{
+  const g=e.target.closest('[data-gcal]');if(g){markCal(plans.find(p=>p.id===g.dataset.gcal));return}
   if(e.target.closest('#planAdd')){editPlan(null);return}
   const ed=e.target.closest('[data-plan-edit]');if(ed){editPlan(plans.find(p=>p.id===ed.dataset.planEdit));return}
   const dn=e.target.closest('[data-plan-done]');if(dn){planToPlay(plans.find(p=>p.id===dn.dataset.planDone))}
@@ -713,16 +728,20 @@ function editPlan(p){
   fillCorePick('pl',d.bookId,d.system);drawGm('pl');drawChips('pl');open('#planSheet');
 }
 $('#plform').onsubmit=e=>{
-  e.preventDefault();
+  e.preventDefault();const wc=withCal;withCal=false;
   const d={};['date','time','dur','mode','place','players','notes','gm'].forEach(k=>d[k]=$('#pl_'+k).value.trim());
   d.system=$('#pl_system').value;d.bookId=$('#pl_book').value==='__legacy'?'':$('#pl_book').value;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)){toast('Podaj datę');return}
   if(!d.system){toast('Wybierz system');return}
   d.players=splitNames(d.players).filter(n=>!d.gm||!sameName(n,d.gm)).join(', ');addPlayers(splitNames(d.players));if(d.gm&&d.gm!==ME)addPlayers([d.gm]);
-  if(plEdit)Object.assign(plans.find(p=>p.id===plEdit),d);
-  else plans.push({...d,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now()});
-  savePlans();close($('#planSheet'));refresh();toast(plEdit?'Zapisano zmiany':'Sesja zaplanowana');
+  let plan;if(plEdit){plan=plans.find(p=>p.id===plEdit);Object.assign(plan,d)}
+  else{plan={...d,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now()};plans.push(plan)}
+  const wasEdit=!!plEdit;
+  if(wc){plan.cal={at:Date.now(),sig:planSig(plan)};try{window.open(gcalUrl(plan),'_blank','noopener')}catch(x){}}
+  savePlans();close($('#planSheet'));refresh();toast(wc?'Zapisano — otwieram Kalendarz Google':wasEdit?'Zapisano zmiany':'Sesja zaplanowana');
 };
+let withCal=false;
+$('#plSaveCal').onclick=()=>{withCal=true;if(!$('#plform').reportValidity()){withCal=false;return}$('#plform').requestSubmit()};
 $('#plDel').onclick=()=>{const i=plans.findIndex(x=>x.id===plEdit);if(i<0)return;const[p]=plans.splice(i,1);savePlans();close($('#planSheet'));refresh();
   showUndo('Usunięto plan sesji',()=>{plans.splice(Math.min(i,plans.length),0,p);savePlans();refresh()})};
 function planToPlay(p){
