@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.3.1">
+<meta name="app-version" content="2.3.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -387,6 +387,8 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       <div><label for="system">System *</label><input id="system" list="sysList" required placeholder="np. D&D, Warhammer"></div>
       <div><label for="edition">Edycja</label><input id="edition" list="edList" placeholder="np. 5e, 4. ed."></div>
       <div><label for="type">Typ</label><select id="type"></select></div>
+      <div class="full" id="sessWrap"><label for="sessName">Nazwa do sesji</label><input id="sessName" placeholder="np. Warhammer 4 ed., Tajemnice Pętli">
+        <p class="note">Ta nazwa pojawi się w sesjach, planach i w Kalendarzu Google. Puste pole = nazwa systemu.</p></div>
       <div><label for="publisher">Wydawca</label><input id="publisher" list="pubList"></div>
       <div><label for="format">Format</label><select id="format"><option>Papier</option><option>PDF</option><option>Papier + PDF</option></select></div>
       <div><label for="lang">Język</label><select id="lang"><option>polski</option><option>angielski</option><option>niemiecki</option><option>inny</option></select></div>
@@ -437,7 +439,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.1</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.2</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -601,7 +603,7 @@ function renderPlays(){
   const g={};r.forEach(p=>(g[p.date.slice(0,7)]=g[p.date.slice(0,7)]||[]).push(p));
   L.innerHTML=Object.entries(g).map(([m,a])=>`<section><div class="month">${MONF[+m.slice(5)-1]} ${m.slice(0,4)}<span>${a.length} ${sesje(a.length)} · ${fmtH(a.reduce((s,p)=>s+hrs(p),0))} h</span></div>${a.map(p=>{
     const meta=[p.gm&&p.gm!==ME?'MG: '+p.gm:p.role==='gm'?'MG':'Gracz',hrs(p)?fmtH(hrs(p))+' h':'',p.mode!=='Przy stole'?p.mode:''].filter(Boolean).map(esc).join(' · ');
-    return `<button class="play" data-id="${esc(p.id)}"><span class="pday" style="border-color:hsl(${hue(p.system)} 55% 38%)"><b>${+p.date.slice(8)}</b><span>${MON[+p.date.slice(5,7)-1]}</span></span><span class="binfo" style="padding:0"><span class="bt">${esc(p.system)}</span><span class="bm" style="display:block">${meta}${p.rating?' · '+'★'.repeat(+p.rating):''}</span>${p.players?`<span class="bm" style="display:block">👥 ${esc(p.players)}</span>`:''}</span></button>`}).join('')}</section>`).join('');
+    return `<button class="play" data-id="${esc(p.id)}"><span class="pday" style="border-color:hsl(${hue(p.system)} 55% 38%)"><b>${+p.date.slice(8)}</b><span>${MON[+p.date.slice(5,7)-1]}</span></span><span class="binfo" style="padding:0"><span class="bt">${esc(sessLabel(p))}</span><span class="bm" style="display:block">${meta}${p.rating?' · '+'★'.repeat(+p.rating):''}</span>${p.players?`<span class="bm" style="display:block">👥 ${esc(p.players)}</span>`:''}</span></button>`}).join('')}</section>`).join('');
 }
 $('#pYear').onchange=e=>{pst.year=e.target.value;renderPlays()};
 $('#pSys').onchange=e=>{pst.sys=e.target.value;renderPlays()};
@@ -641,7 +643,7 @@ function fillBookPick(selId,sysName){fillCorePick('p',selId,sysName)}
 function fillCorePick(px,selId,sysName){
   const core=coreBooks();
   let html=`<option value="">${core.length?'— wybierz podręcznik —':'Najpierw dodaj podręcznik główny na półce'}</option>`+
-    core.map(b=>`<option value="${esc(b.id)}">${esc(b.system)}${b.edition?' '+esc(b.edition):''} — ${esc(b.title)}</option>`).join('');
+    core.map(b=>`<option value="${esc(b.id)}">${b.sessName&&b.sessName.trim()?esc(b.sessName.trim()):esc(b.system)+(b.edition?' '+esc(b.edition):'')} — ${esc(b.title)}</option>`).join('');
   let pick=core.find(b=>b.id===selId)||core.find(b=>sysName&&b.system===sysName);
   /* starsze sesje z systemem, którego podręcznika nie ma w bibliotece */
   if(!pick&&sysName)html+=`<option value="__legacy" data-sys="${esc(sysName)}">${esc(sysName)} (brak podręcznika w bibliotece)</option>`;
@@ -652,6 +654,8 @@ function fillCorePick(px,selId,sysName){
 }
 ['p','pl'].forEach(px=>$('#'+px+'_book').onchange=e=>{const v=e.target.value,b=books.find(x=>x.id===v);$('#'+px+'_system').value=b?b.system:v==='__legacy'?e.target.selectedOptions[0].dataset.sys:''});
 
+/* nazwa gry w sesjach i planach: „Nazwa do sesji” z podręcznika głównego, inaczej system */
+function sessLabel(x){const bk=x&&x.bookId&&books.find(b=>b.id===x.bookId);return(bk&&bk.sessName&&bk.sessName.trim())||(x&&x.system)||''}
 /* ---------- planowane sesje ---------- */
 const DOW=['niedziela','poniedziałek','wtorek','środa','czwartek','piątek','sobota'];
 const planKey=p=>p.date+'T'+(p.time||'99:99');
@@ -664,7 +668,7 @@ function gcalUrl(p){
   const bk=books.find(b=>b.id===p.bookId);
   const det=[p.gm?'MG: '+(p.gm===ME?'ja':p.gm):'',p.players?'Gracze: '+p.players:'',bk?'Podręcznik: '+bk.title+(bk.edition?' ('+bk.edition+')':''):'',p.mode&&p.mode!=='Przy stole'?'Forma: '+p.mode:'',p.notes||''].filter(Boolean).join('\n');
   let tz='Europe/Warsaw';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||tz}catch(e){}
-  const q=new URLSearchParams({action:'TEMPLATE',text:'Sesja: '+p.system,dates,details:det,location:p.place||'',ctz:tz});
+  const q=new URLSearchParams({action:'TEMPLATE',text:'Szop: Sesja RPG - '+sessLabel(p),dates,details:det,location:p.place||'',ctz:tz});
   return 'https://calendar.google.com/calendar/render?'+q.toString();
 }
 function renderPlanBox(){
@@ -676,7 +680,7 @@ function renderPlanBox(){
   B.innerHTML=`<div class="plancard${isLate?' late':''}">
       <div class="pk">${isLate?'Sesja z przeszłości — zapisz ją jako rozegraną albo usuń':first.date===td?'Dzisiejsza sesja':'Następna sesja'}${!isLate&&first.date!==td?` · ${daysTo(first.date)}`:''}</div>
       <div class="pw">${esc(planWhen(first))}</div>
-      <div class="pi">${esc(first.system)}${first.dur?' · '+esc(fmtH(parseFloat(String(first.dur).replace(',','.'))||0))+' h':''}</div>
+      <div class="pi">${esc(sessLabel(first))}${first.dur?' · '+esc(fmtH(parseFloat(String(first.dur).replace(',','.'))||0))+' h':''}</div>
       ${first.gm?`<div class="pp">MG: ${esc(first.gm===ME?'ja':first.gm)}</div>`:''}
       ${first.players?`<div class="pp">${esc(first.players)}</div>`:''}
       ${first.place?`<div class="pp">${esc(first.place)}</div>`:''}
@@ -688,7 +692,7 @@ function renderPlanBox(){
         <button type="button" class="btn" data-plan-done="${esc(first.id)}">Zapisz jako rozegraną</button>
       </div>
     </div>
-    ${rest.length?`<div class="planmore">${rest.map(p=>`<button type="button" data-plan-edit="${esc(p.id)}"><b>${esc(planWhen(p))}</b><span>${esc(p.system)}</span></button>`).join('')}</div>`:''}
+    ${rest.length?`<div class="planmore">${rest.map(p=>`<button type="button" data-plan-edit="${esc(p.id)}"><b>${esc(planWhen(p))}</b><span>${esc(sessLabel(p))}</span></button>`).join('')}</div>`:''}
     <button type="button" class="btn planadd" id="planAdd">Zaplanuj kolejną sesję</button>`;
 }
 function daysTo(d){const n=Math.round((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);return n===1?'jutro':n<5?`za ${n} dni`:`za ${n} dni`}
@@ -1008,10 +1012,12 @@ document.querySelectorAll('.sheet').forEach(s=>{s.addEventListener('click',e=>{i
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const s=[...document.querySelectorAll('.sheet.open')].pop();if(s)close(s)}});
 function confirmBox(text,ok){$('#cfText').textContent=text;$('#cfOk').onclick=()=>{close($('#confirmSheet'));ok()};open('#confirmSheet')}
 
-const F=['title','system','edition','type','publisher','format','lang','status','lentTo','cond','year','isbn','price','loc','notes','buyDate','lentDate','prio','target'];
+const F=['title','system','edition','type','publisher','format','lang','status','lentTo','cond','year','isbn','price','loc','notes','buyDate','lentDate','prio','target','sessName'];
 $('#type').innerHTML=TYPES.map(t=>`<option>${t}</option>`).join('');
 function setPhoto(p){photo=p||'';$('#prev').src=photo||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('#photoDel').hidden=!photo}
-function lentVis(){$('#lentWrap').style.display=$('#status').value==='lent'?'':'none';$('#wantWrap').style.display=$('#status').value==='want'?'':'none';if(!$('#prio').value)$('#prio').value='2'}
+function sessVis(){$('#sessWrap').style.display=$('#type').value==='Podręcznik główny'?'':'none'}
+function lentVis(){sessVis();$('#lentWrap').style.display=$('#status').value==='lent'?'':'none';$('#wantWrap').style.display=$('#status').value==='want'?'':'none';if(!$('#prio').value)$('#prio').value='2'}
+$('#type').addEventListener('change',sessVis);
 $('#status').onchange=()=>{if($('#status').value==='lent'&&!$('#lentDate').value)$('#lentDate').value=today();lentVis()};
 function edit(b){
   editId=b?b.id:null;$('#edTitle').textContent=b?'Edytuj podręcznik':'Nowy podręcznik';$('#delBtn').hidden=!b;
@@ -1072,7 +1078,7 @@ async function deliver(name,text,mime){
 const stamp=()=>new Date().toISOString().slice(0,10);
 $('#expJson').onclick=doBackup;
 $('#expCsv').onclick=()=>{
-  const H=['Tytuł','System','Edycja','Typ','Wydawca','Format','Język','Status','Komu pożyczony','Stan','Rok','ISBN / kod kreskowy','Cena zakupu','Gdzie stoi','Notatki','Data zakupu','Pożyczony od','Priorytet','Cena docelowa'];
+  const H=['Tytuł','System','Edycja','Typ','Wydawca','Format','Język','Status','Komu pożyczony','Stan','Rok','ISBN / kod kreskowy','Cena zakupu','Gdzie stoi','Notatki','Data zakupu','Pożyczony od','Priorytet','Cena docelowa','Nazwa do sesji'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=books.map(b=>F.map(k=>q(k==='status'?STATUS[b[k]]:k==='prio'?(b.status==='want'?PRIO[b.prio]||'':''):k==='target'&&b.status!=='want'?'':b[k])).join(';'));
   deliver(`biblioteka-ttrpg-${stamp()}.csv`,'﻿'+[H.map(q).join(';'),...rows].join('\r\n'),'text/csv');
