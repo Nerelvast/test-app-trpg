@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.3.3">
+<meta name="app-version" content="2.3.4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -331,7 +331,8 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       <div><label for="p_date">Data *</label><input id="p_date" type="date" required></div>
       <div><label for="p_hours">Czas gry (godz.)</label><input id="p_hours" inputmode="decimal" placeholder="np. 4 lub 3,5"></div>
       <div class="full"><label for="p_book">System *</label><select id="p_book" required></select><input type="hidden" id="p_system">
-        <p class="note" id="p_bookHint" hidden>Na liście są Twoje podręczniki oznaczone jako „Podręcznik główny”. Brakuje systemu? Dodaj jego podręcznik główny na półce.</p></div>
+        <p class="note" id="p_bookHint" hidden>Na liście są Twoje podręczniki oznaczone jako „Podręcznik główny”. Gra bez podręcznika? Wybierz „Inna gra (bez podręcznika)…” na końcu listy.</p></div>
+      <div class="full" id="p_otherWrap" hidden><label for="p_other">Nazwa gry *</label><input id="p_other" placeholder="np. Kult: Boskość Utracona"></div>
 <input type="hidden" id="p_role">
       <div><label for="p_mode">Gdzie</label><select id="p_mode"><option>Przy stole</option><option>Online</option><option>Konwent</option></select></div>
       <div class="full"><label>Mistrz Gry</label><div class="chips" id="p_gmchips"></div><input type="hidden" id="p_gm"></div>
@@ -356,7 +357,8 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       <div><label for="pl_dur">Czas gry (godz.)</label><input id="pl_dur" inputmode="decimal" placeholder="np. 4"></div>
       <div><label for="pl_mode">Gdzie</label><select id="pl_mode"><option>Przy stole</option><option>Online</option><option>Konwent</option></select></div>
       <div class="full"><label for="pl_book">System *</label><select id="pl_book" required></select><input type="hidden" id="pl_system">
-        <p class="note" id="pl_bookHint" hidden>Na liście są Twoje podręczniki oznaczone jako „Podręcznik główny”.</p></div>
+        <p class="note" id="pl_bookHint" hidden>Na liście są Twoje podręczniki oznaczone jako „Podręcznik główny”. Gra bez podręcznika? Wybierz „Inna gra (bez podręcznika)…” na końcu listy.</p></div>
+      <div class="full" id="pl_otherWrap" hidden><label for="pl_other">Nazwa gry *</label><input id="pl_other" placeholder="np. Kult: Boskość Utracona"></div>
       <div class="full"><label for="pl_place">Miejsce</label><input id="pl_place" placeholder="np. u Ani, Discord, Pyrkon"></div>
       <div class="full"><label>Mistrz Gry</label><div class="chips" id="pl_gmchips"></div><input type="hidden" id="pl_gm"></div>
       <div class="full"><label>Kto zagra</label><div class="chips" id="pl_chips"></div><input type="hidden" id="pl_players"></div>
@@ -448,7 +450,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.3</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.4</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -633,7 +635,8 @@ function editPlay(p){
 }
 $('#pList').onclick=e=>{const c=e.target.closest('.play');if(c)editPlay(plays.find(p=>p.id===c.dataset.id))};
 $('#pform').onsubmit=e=>{
-  e.preventDefault();const d={};PF.forEach(k=>d[k]=$('#p_'+k).value.trim());d.rating=rating;d.bookId=$('#p_book').value==='__legacy'?'':$('#p_book').value;
+  e.preventDefault();const d={};PF.forEach(k=>d[k]=$('#p_'+k).value.trim());d.rating=rating;d.bookId=$('#p_book').value==='__other'?'':$('#p_book').value;
+  if($('#p_book').value==='__other'){d.system=$('#p_other').value.trim();if(!d.system){toast('Wpisz nazwę gry');$('#p_other').focus();return}}
   if(!d.system){toast('Wybierz system');return}
   d.players=splitNames(d.players).filter(n=>!d.gm||!sameName(n,d.gm)).join(', ');addPlayers(splitNames(d.players));
   d.role=d.gm===ME?'gm':'player';if(d.gm&&d.gm!==ME)addPlayers([d.gm]);
@@ -654,14 +657,22 @@ function fillCorePick(px,selId,sysName){
   let html=`<option value="">${core.length?'— wybierz podręcznik —':'Najpierw dodaj podręcznik główny na półce'}</option>`+
     core.map(b=>`<option value="${esc(b.id)}">${b.sessName&&b.sessName.trim()?esc(b.sessName.trim()):esc(b.system)+(b.edition?' '+esc(b.edition):'')} — ${esc(b.title)}</option>`).join('');
   let pick=core.find(b=>b.id===selId)||core.find(b=>sysName&&b.system===sysName);
-  /* starsze sesje z systemem, którego podręcznika nie ma w bibliotece */
-  if(!pick&&sysName)html+=`<option value="__legacy" data-sys="${esc(sysName)}">${esc(sysName)} (brak podręcznika w bibliotece)</option>`;
+  /* gra bez podręcznika w bibliotece: tylko nazwa przy sesji, nic nie trafia na półkę */
+  html+='<option value="__other">Inna gra (bez podręcznika)…</option>';
   $('#'+px+'_book').innerHTML=html;
-  $('#'+px+'_book').value=pick?pick.id:(sysName?'__legacy':'');
+  $('#'+px+'_book').value=pick?pick.id:(sysName?'__other':'');
+  $('#'+px+'_other').value=!pick&&sysName?sysName:'';
+  $('#'+px+'_otherWrap').hidden=!(!pick&&sysName);
   $('#'+px+'_system').value=pick?pick.system:(sysName||'');
   $('#'+px+'_bookHint').hidden=core.length>3;
 }
-['p','pl'].forEach(px=>$('#'+px+'_book').onchange=e=>{const v=e.target.value,b=books.find(x=>x.id===v);$('#'+px+'_system').value=b?b.system:v==='__legacy'?e.target.selectedOptions[0].dataset.sys:''});
+['p','pl'].forEach(px=>{
+  $('#'+px+'_book').onchange=e=>{const v=e.target.value,b=books.find(x=>x.id===v),other=v==='__other';
+    $('#'+px+'_otherWrap').hidden=!other;$('#'+px+'_system').value=b?b.system:other?$('#'+px+'_other').value.trim():'';
+    if(other&&!$('#'+px+'_other').value)setTimeout(()=>$('#'+px+'_other').focus(),50)};
+  $('#'+px+'_other').addEventListener('input',()=>{if($('#'+px+'_book').value==='__other')$('#'+px+'_system').value=$('#'+px+'_other').value.trim()});
+  $('#'+px+'_other').addEventListener('change',()=>{if($('#'+px+'_book').value==='__other')$('#'+px+'_system').value=$('#'+px+'_other').value.trim()});
+});
 
 /* nazwa gry w sesjach i planach: „Nazwa do sesji” z podręcznika głównego, inaczej system */
 function sessLabel(x){const bk=x&&x.bookId&&books.find(b=>b.id===x.bookId);return(bk&&bk.sessName&&bk.sessName.trim())||(x&&x.system)||''}
@@ -730,7 +741,8 @@ function editPlan(p){
 $('#plform').onsubmit=e=>{
   e.preventDefault();const wc=withCal;withCal=false;
   const d={};['date','time','dur','mode','place','players','notes','gm'].forEach(k=>d[k]=$('#pl_'+k).value.trim());
-  d.system=$('#pl_system').value;d.bookId=$('#pl_book').value==='__legacy'?'':$('#pl_book').value;
+  d.system=$('#pl_system').value;d.bookId=$('#pl_book').value==='__other'?'':$('#pl_book').value;
+  if($('#pl_book').value==='__other'){d.system=$('#pl_other').value.trim();if(!d.system){toast('Wpisz nazwę gry');$('#pl_other').focus();return}}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)){toast('Podaj datę');return}
   if(!d.system){toast('Wybierz system');return}
   d.players=splitNames(d.players).filter(n=>!d.gm||!sameName(n,d.gm)).join(', ');addPlayers(splitNames(d.players));if(d.gm&&d.gm!==ME)addPlayers([d.gm]);
@@ -1396,14 +1408,15 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkRemot
 setInterval(checkRemote,60000);
 
 /* ---------- listy rozwijane z wcześniej wpisanymi wartościami ---------- */
-const COMBO={system:'systemy',edition:'edycje',publisher:'wydawcy',loc:'miejsca',lentTo:'osoby'};
-const COMBO_G={system:'systemów',edition:'edycji',publisher:'wydawców',loc:'miejsc',lentTo:'osób'};
+const COMBO={system:'systemy',edition:'edycje',publisher:'wydawcy',loc:'miejsca',lentTo:'osoby',p_other:'gry',pl_other:'gry'};
+const COMBO_G={system:'systemów',edition:'edycji',publisher:'wydawców',loc:'miejsc',lentTo:'osób',p_other:'gier bez podręcznika',pl_other:'gier bez podręcznika'};
 function comboValues(id){
   const sys=$('#system').value.trim(),cnt=new Map(),add=(v,bonus,real)=>{v=String(v||'').trim();if(!v)return;const o=cnt.get(v)||{w:0,n:0};o.w+=1+(bonus||0);if(real!==false)o.n++;cnt.set(v,o)};
   if(id==='system'){books.forEach(b=>add(b.system));plays.forEach(p=>add(p.system,-1,false))}
   else if(id==='edition'){const same=books.filter(b=>b.system===sys&&b.edition);(same.length?same:books).forEach(b=>add(b.edition))}
   else if(id==='publisher'){books.forEach(b=>add(b.publisher))}
   else if(id==='loc'){books.forEach(b=>add(b.loc))}
+  else if(id==='p_other'||id==='pl_other'){const own=new Set(coreBooks().map(b=>b.system));[...plays,...plans].filter(x=>!x.bookId&&x.system&&!own.has(x.system)).forEach(x=>add(x.system))}
   else if(id==='lentTo'){players.forEach(p=>add(p.name,-1,false));books.forEach(b=>add(b.lentTo))}
   return[...cnt.keys()].sort((a,b)=>a.localeCompare(b,'pl')).map(v=>[v]);
 }
