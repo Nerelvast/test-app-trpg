@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.3.4">
+<meta name="app-version" content="2.3.5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -187,7 +187,11 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .viewbtn{min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;font-weight:600;color:var(--ink)}
 .viewbtn[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
 .gridv{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:12px 10px;margin-bottom:6px}
-.tile{border:0;background:transparent;padding:0;text-align:left;cursor:pointer;color:var(--ink);position:relative}
+.tile{border:0;background:transparent;padding:0;text-align:left;cursor:pointer;color:var(--ink);position:relative;display:block}
+.buywrap{display:flex;align-items:center;padding:0 10px 0 0;flex:none}
+.buybtn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--sea);background:transparent;color:var(--sea);font-weight:700;font-size:14px;cursor:pointer}
+.buybtn:hover{background:var(--sea);color:#fff}
+.buybtn.sm{width:100%;margin-top:6px;min-height:36px;font-size:13px}
 .tile .cv{display:block;width:100%;aspect-ratio:3/4;border-radius:8px;object-fit:cover;box-shadow:0 2px 6px #0003;background:var(--line)}
 .tile .ph{display:flex;align-items:flex-end;padding:8px;color:#fff;font:600 13px/1.2 Georgia,serif;overflow:hidden}
 .tile .tt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.25;margin-top:5px}
@@ -450,7 +454,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.4</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.5</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -482,6 +486,21 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       <button type="button" class="btn del" id="syOff" hidden>Odłącz</button>
       <button type="button" class="btn" id="syNow" hidden>Synchronizuj teraz</button>
       <button type="submit" class="btn pri" id="syConnect">Połącz i synchronizuj</button>
+    </div>
+  </form>
+</div>
+
+<div class="sheet" id="buySheet" role="dialog" aria-modal="true" aria-labelledby="buyH">
+  <form class="panel" id="buyForm" autocomplete="off">
+    <h3><span id="buyH">Kupione!</span><button type="button" class="x" data-close aria-label="Zamknij">×</button></h3>
+    <p style="margin:0 0 12px"><b id="buyTitle"></b> trafi na półkę ze statusem „Mam”.</p>
+    <div class="grid">
+      <div><label for="buyPrice">Ile zapłaciłeś? (zł)</label><input id="buyPrice" inputmode="decimal" placeholder="np. 149,99"></div>
+      <div><label for="buyWhen">Data zakupu</label><input id="buyWhen" type="date"></div>
+    </div>
+    <div class="btns">
+      <button type="button" class="btn" id="buySkip">Pomiń cenę</button>
+      <button type="submit" class="btn pri">Zapisz</button>
     </div>
   </form>
 </div>
@@ -556,14 +575,14 @@ function card(b){
   const tags=[b.format,b.lang!=='polski'?b.lang:'',b.cond,b.loc?'📍 '+b.loc:''].filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join('')+
     (b.status==='want'?`<span class="tag prio${esc(b.prio||'2')}">priorytet: ${PRIO[b.prio]||'średni'}</span>${priceOf({price:b.target})?`<span class="tag">do ${esc(zl(priceOf({price:b.target})))}</span>`:''}`:'')+
     (b.status!=='own'?`<span class="tag ${b.status}">${esc(STATUS[b.status])}${b.status==='lent'&&b.lentTo?': '+esc(b.lentTo):''}${b.status==='lent'&&b.lentDate?' · '+esc(daysTxt(b.lentDate)):''}</span>`:'');
-  return `<button class="book" data-id="${esc(b.id)}"><span class="spine" style="background:hsl(${hue(b.system)} 55% 38%)"></span>${b.photo?`<img class="cover" src="${esc(b.photo)}" alt="">`:''}
-  <span class="binfo"><span class="bt">${esc(b.title)}</span><span class="bm" style="display:block">${grouped()?'':esc(b.system)+(meta?' · ':'')}${meta}</span><span class="tags">${tags}</span></span></button>`;
+  return `<div class="book" role="button" tabindex="0" data-id="${esc(b.id)}"><span class="spine" style="background:hsl(${hue(b.system)} 55% 38%)"></span>${b.photo?`<img class="cover" src="${esc(b.photo)}" alt="">`:''}
+  <span class="binfo"><span class="bt">${esc(b.title)}</span><span class="bm" style="display:block">${grouped()?'':esc(b.system)+(meta?' · ':'')}${meta}</span><span class="tags">${tags}</span></span>${b.status==='want'?`<span class="buywrap"><button type="button" class="buybtn" data-buy="${esc(b.id)}">Kupiłem</button></span>`:''}</div>`;
 }
 let gridView=false;try{gridView=localStorage.getItem('trpg-grid')==='1'}catch(e){}
 function tile(b){
   const bd=b.status==='want'?'<span class="bd want">Chcę</span>':b.status==='lent'?'<span class="bd lent">Pożyczony</span>':'';
   const cv=b.photo?`<img class="cv" src="${esc(b.photo)}" alt="" loading="lazy">`:`<span class="cv ph" style="background:linear-gradient(160deg,hsl(${hue(b.system)} 50% 42%),hsl(${hue(b.system)} 55% 24%))">${esc(b.system)}</span>`;
-  return `<button class="tile book-t" data-id="${esc(b.id)}" aria-label="${esc(b.title)}">${bd}${cv}<span class="tt">${esc(b.title)}</span></button>`;
+  return `<div class="tile book-t" role="button" tabindex="0" data-id="${esc(b.id)}" aria-label="${esc(b.title)}">${bd}${cv}<span class="tt">${esc(b.title)}</span>${b.status==='want'?`<button type="button" class="buybtn sm" data-buy="${esc(b.id)}">Kupiłem</button>`:''}</div>`;
 }
 function syncViewBtn(){$('#viewBtn').setAttribute('aria-pressed',gridView);$('#viewBtn').textContent=gridView?'Lista':'Okładki'}
 $('#viewBtn').onclick=()=>{gridView=!gridView;try{localStorage.setItem('trpg-grid',gridView?'1':'0')}catch(e){}syncViewBtn();render()};
@@ -1057,7 +1076,20 @@ function edit(b){
   if(!b)setTimeout(()=>$('#title').focus(),50);
 }
 $('#addBtn').onclick=()=>view==='plays'?editPlay():view==='people'?editPerson():edit();
-$('#list').onclick=e=>{const c=e.target.closest('.book,.tile');if(c)edit(books.find(b=>b.id===c.dataset.id))};
+$('#list').onclick=e=>{const by=e.target.closest('[data-buy]');if(by){openBuy(books.find(b=>b.id===by.dataset.buy));return}const c=e.target.closest('.book,.tile');if(c)edit(books.find(b=>b.id===c.dataset.id))};
+$('#list').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.book,.tile')){e.preventDefault();edit(books.find(b=>b.id===e.target.dataset.id))}});
+/* „Kupiłem” prosto z półki: okienko z ceną, potem przeniesienie na półkę */
+let buyId=null;
+function openBuy(b){if(!b)return;buyId=b.id;$('#buyTitle').textContent=`„${b.title}”`;
+  const t=priceOf({price:b.target});$('#buyPrice').value=t?String(t).replace('.',','):'';$('#buyWhen').value=today();open('#buySheet');setTimeout(()=>{$('#buyPrice').focus();$('#buyPrice').select()},80)}
+function doBuy(withPrice){
+  const b=books.find(x=>x.id===buyId);if(!b)return;const prev={status:b.status,price:b.price,buyDate:b.buyDate};
+  b.status='own';b.buyDate=$('#buyWhen').value||today();if(withPrice)b.price=$('#buyPrice').value.trim();
+  save();close($('#buySheet'));refresh();
+  showUndo(`Przeniesiono „${b.title}” na półkę`,()=>{Object.assign(b,prev);save();refresh()});
+}
+$('#buyForm').onsubmit=e=>{e.preventDefault();doBuy(true)};
+$('#buySkip').onclick=()=>doBuy(false);
 $('#form').onsubmit=e=>{
   e.preventDefault();const d={};F.forEach(k=>d[k]=$('#'+k).value.trim());d.photo=photo;
   if(d.status!=='lent'){d.lentTo='';d.lentDate=''}else{if(d.lentTo)addPlayers([d.lentTo]);if(!d.lentDate)d.lentDate=today()}
