@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.3.0">
+<meta name="app-version" content="2.3.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -214,6 +214,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .chips:empty{display:none}
 .chips button{min-height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--field);cursor:pointer;font-size:15px}
 .chips button.on{background:var(--sea);border-color:var(--sea);color:#fff;font-weight:600}
+.chips button.me{font-weight:700}
 .chips button.add{border-style:dashed;color:var(--sea);font-weight:600;background:transparent}
 .person{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;width:100%;text-align:left;padding:10px 12px;cursor:pointer}
 .av{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 17px/1 Georgia,serif}
@@ -325,8 +326,9 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       <div><label for="p_hours">Czas gry (godz.)</label><input id="p_hours" inputmode="decimal" placeholder="np. 4 lub 3,5"></div>
       <div class="full"><label for="p_book">System *</label><select id="p_book" required></select><input type="hidden" id="p_system">
         <p class="note" id="p_bookHint" hidden>Na liście są Twoje podręczniki oznaczone jako „Podręcznik główny”. Brakuje systemu? Dodaj jego podręcznik główny na półce.</p></div>
-      <div><label for="p_role">Moja rola</label><select id="p_role"><option value="gm">Mistrz Gry</option><option value="player">Gracz</option></select></div>
+<input type="hidden" id="p_role">
       <div><label for="p_mode">Gdzie</label><select id="p_mode"><option>Przy stole</option><option>Online</option><option>Konwent</option></select></div>
+      <div class="full"><label>Mistrz Gry</label><div class="chips" id="p_gmchips"></div><input type="hidden" id="p_gm"></div>
       <div class="full"><label>Kto grał</label><div class="chips" id="p_chips"></div><input type="hidden" id="p_players"></div>
       <div class="full"><label>Ocena sesji</label><div class="stars" id="p_stars"></div></div>
       <div class="full"><label for="p_notes">Notatki</label><textarea id="p_notes" placeholder="Co się wydarzyło, co przygotować na następny raz…"></textarea></div>
@@ -350,6 +352,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       <div class="full"><label for="pl_book">System *</label><select id="pl_book" required></select><input type="hidden" id="pl_system">
         <p class="note" id="pl_bookHint" hidden>Na liście są Twoje podręczniki oznaczone jako „Podręcznik główny”.</p></div>
       <div class="full"><label for="pl_place">Miejsce</label><input id="pl_place" placeholder="np. u Ani, Discord, Pyrkon"></div>
+      <div class="full"><label>Mistrz Gry</label><div class="chips" id="pl_gmchips"></div><input type="hidden" id="pl_gm"></div>
       <div class="full"><label>Kto zagra</label><div class="chips" id="pl_chips"></div><input type="hidden" id="pl_players"></div>
       <div class="full"><label for="pl_notes">Notatki</label><textarea id="pl_notes" placeholder="Co przygotować, kto przynosi kości…"></textarea></div>
     </div>
@@ -434,7 +437,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.0</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.1</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -597,14 +600,15 @@ function renderPlays(){
   if(!r.length){L.innerHTML=`<div class="empty"><b>Nic nie pasuje</b>Zmień filtry.</div>`;return}
   const g={};r.forEach(p=>(g[p.date.slice(0,7)]=g[p.date.slice(0,7)]||[]).push(p));
   L.innerHTML=Object.entries(g).map(([m,a])=>`<section><div class="month">${MONF[+m.slice(5)-1]} ${m.slice(0,4)}<span>${a.length} ${sesje(a.length)} · ${fmtH(a.reduce((s,p)=>s+hrs(p),0))} h</span></div>${a.map(p=>{
-    const meta=[p.role==='gm'?'MG':'Gracz',hrs(p)?fmtH(hrs(p))+' h':'',p.mode!=='Przy stole'?p.mode:''].filter(Boolean).map(esc).join(' · ');
+    const meta=[p.gm&&p.gm!==ME?'MG: '+p.gm:p.role==='gm'?'MG':'Gracz',hrs(p)?fmtH(hrs(p))+' h':'',p.mode!=='Przy stole'?p.mode:''].filter(Boolean).map(esc).join(' · ');
     return `<button class="play" data-id="${esc(p.id)}"><span class="pday" style="border-color:hsl(${hue(p.system)} 55% 38%)"><b>${+p.date.slice(8)}</b><span>${MON[+p.date.slice(5,7)-1]}</span></span><span class="binfo" style="padding:0"><span class="bt">${esc(p.system)}</span><span class="bm" style="display:block">${meta}${p.rating?' · '+'★'.repeat(+p.rating):''}</span>${p.players?`<span class="bm" style="display:block">👥 ${esc(p.players)}</span>`:''}</span></button>`}).join('')}</section>`).join('');
 }
 $('#pYear').onchange=e=>{pst.year=e.target.value;renderPlays()};
 $('#pSys').onchange=e=>{pst.sys=e.target.value;renderPlays()};
 
 /* ---------- sesje: formularz ---------- */
-const PF=['date','hours','system','role','mode','players','notes'];
+const PF=['date','hours','system','role','mode','players','notes','gm'];
+const ME='Ja';
 let pEdit=null,rating=0;
 function drawStars(){$('#p_stars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${n<=rating?'on':''}" aria-label="${n} na 5">★</button>`).join('')}
 $('#p_stars').onclick=e=>{const b=e.target.closest('button');if(!b)return;rating=+b.dataset.n===rating?0:+b.dataset.n;drawStars()};
@@ -612,15 +616,16 @@ let fromPlan=null;
 function editPlay(p){
   fromPlan=null;pEdit=p?p.id:null;$('#plTitle').textContent=p?'Edytuj sesję':'Nowa sesja';$('#pDel').hidden=!p;
   const last=[...plays].sort((a,b)=>b.date.localeCompare(a.date))[0];
-  const d=p||{date:today(),role:last?last.role:'gm',mode:'Przy stole',system:pst.sys||(last?last.system:''),players:last&&(!pst.sys||last.system===pst.sys)?last.players:'',hours:''};
+  const d=p?Object.assign({},p,{gm:p.gm!=null&&p.gm!==''?p.gm:(p.role==='gm'?ME:'')}):{date:today(),role:last?last.role:'gm',gm:last?(last.gm||(last.role==='gm'?ME:'')):ME,mode:'Przy stole',system:pst.sys||(last?last.system:''),players:last&&(!pst.sys||last.system===pst.sys)?last.players:'',hours:''};
   PF.forEach(k=>$('#p_'+k).value=d[k]??'');rating=p?+p.rating||0:0;drawStars();
-  fillBookPick(p?p.bookId:(last&&!pst.sys?last.bookId:''),d.system);drawChips();open('#playSheet');
+  fillBookPick(p?p.bookId:(last&&!pst.sys?last.bookId:''),d.system);drawGm('p');drawChips('p');open('#playSheet');
 }
 $('#pList').onclick=e=>{const c=e.target.closest('.play');if(c)editPlay(plays.find(p=>p.id===c.dataset.id))};
 $('#pform').onsubmit=e=>{
   e.preventDefault();const d={};PF.forEach(k=>d[k]=$('#p_'+k).value.trim());d.rating=rating;d.bookId=$('#p_book').value==='__legacy'?'':$('#p_book').value;
   if(!d.system){toast('Wybierz system');return}
-  d.players=splitNames(d.players).join(', ');addPlayers(splitNames(d.players));
+  d.players=splitNames(d.players).filter(n=>!d.gm||!sameName(n,d.gm)).join(', ');addPlayers(splitNames(d.players));
+  d.role=d.gm===ME?'gm':'player';if(d.gm&&d.gm!==ME)addPlayers([d.gm]);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)){toast('Podaj datę');return}
   if(pEdit){Object.assign(plays.find(p=>p.id===pEdit),d);toast('Zapisano zmiany')}
   else{plays.push({...d,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now()});toast('Sesja zapisana')}
@@ -657,7 +662,7 @@ function gcalUrl(p){
   if(p.time){const st=new Date(`${p.date}T${p.time}:00`),en=new Date(st.getTime()+(parseFloat(String(p.dur||'').replace(',','.'))||4)*36e5);const t=d=>`${f(d)}T${pad(d.getHours())}${pad(d.getMinutes())}00`;dates=`${t(st)}/${t(en)}`}
   else{const st=new Date(p.date+'T00:00:00'),en=new Date(st.getTime()+864e5);dates=`${f(st)}/${f(en)}`}
   const bk=books.find(b=>b.id===p.bookId);
-  const det=[p.players?'Gracze: '+p.players:'',bk?'Podręcznik: '+bk.title+(bk.edition?' ('+bk.edition+')':''):'',p.mode&&p.mode!=='Przy stole'?'Forma: '+p.mode:'',p.notes||''].filter(Boolean).join('\n');
+  const det=[p.gm?'MG: '+(p.gm===ME?'ja':p.gm):'',p.players?'Gracze: '+p.players:'',bk?'Podręcznik: '+bk.title+(bk.edition?' ('+bk.edition+')':''):'',p.mode&&p.mode!=='Przy stole'?'Forma: '+p.mode:'',p.notes||''].filter(Boolean).join('\n');
   let tz='Europe/Warsaw';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||tz}catch(e){}
   const q=new URLSearchParams({action:'TEMPLATE',text:'Sesja: '+p.system,dates,details:det,location:p.place||'',ctz:tz});
   return 'https://calendar.google.com/calendar/render?'+q.toString();
@@ -672,6 +677,7 @@ function renderPlanBox(){
       <div class="pk">${isLate?'Sesja z przeszłości — zapisz ją jako rozegraną albo usuń':first.date===td?'Dzisiejsza sesja':'Następna sesja'}${!isLate&&first.date!==td?` · ${daysTo(first.date)}`:''}</div>
       <div class="pw">${esc(planWhen(first))}</div>
       <div class="pi">${esc(first.system)}${first.dur?' · '+esc(fmtH(parseFloat(String(first.dur).replace(',','.'))||0))+' h':''}</div>
+      ${first.gm?`<div class="pp">MG: ${esc(first.gm===ME?'ja':first.gm)}</div>`:''}
       ${first.players?`<div class="pp">${esc(first.players)}</div>`:''}
       ${first.place?`<div class="pp">${esc(first.place)}</div>`:''}
       <div class="btns">
@@ -697,17 +703,18 @@ function editPlan(p){
   const lastPlan=[...plans].sort((a,b)=>(b.mod||0)-(a.mod||0))[0],lastPlay=[...plays].sort((a,b)=>b.date.localeCompare(a.date))[0];
   const src=lastPlan||{};const d=p||{date:today(),time:src.time||'18:00',dur:src.dur||(lastPlay&&lastPlay.hours)||'4',mode:src.mode||(lastPlay&&lastPlay.mode)||'Przy stole',
     bookId:src.bookId||(lastPlay&&lastPlay.bookId)||'',system:src.system||(lastPlay&&lastPlay.system)||'',players:src.players||(lastPlay&&lastPlay.players)||'',place:src.place||'',notes:''};
-  ['date','time','dur','mode','place','players','notes'].forEach(k=>$('#pl_'+k).value=d[k]??'');
+  if(!p)d.gm=src.gm!=null?src.gm:(lastPlay?(lastPlay.gm||(lastPlay.role==='gm'?ME:'')):ME);
+  ['date','time','dur','mode','place','players','notes','gm'].forEach(k=>$('#pl_'+k).value=d[k]??'');
   if(!$('#pl_mode').value)$('#pl_mode').value='Przy stole';
-  fillCorePick('pl',d.bookId,d.system);drawChips('pl');open('#planSheet');
+  fillCorePick('pl',d.bookId,d.system);drawGm('pl');drawChips('pl');open('#planSheet');
 }
 $('#plform').onsubmit=e=>{
   e.preventDefault();
-  const d={};['date','time','dur','mode','place','players','notes'].forEach(k=>d[k]=$('#pl_'+k).value.trim());
+  const d={};['date','time','dur','mode','place','players','notes','gm'].forEach(k=>d[k]=$('#pl_'+k).value.trim());
   d.system=$('#pl_system').value;d.bookId=$('#pl_book').value==='__legacy'?'':$('#pl_book').value;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)){toast('Podaj datę');return}
   if(!d.system){toast('Wybierz system');return}
-  d.players=splitNames(d.players).join(', ');addPlayers(splitNames(d.players));
+  d.players=splitNames(d.players).filter(n=>!d.gm||!sameName(n,d.gm)).join(', ');addPlayers(splitNames(d.players));if(d.gm&&d.gm!==ME)addPlayers([d.gm]);
   if(plEdit)Object.assign(plans.find(p=>p.id===plEdit),d);
   else plans.push({...d,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now()});
   savePlans();close($('#planSheet'));refresh();toast(plEdit?'Zapisano zmiany':'Sesja zaplanowana');
@@ -718,11 +725,12 @@ function planToPlay(p){
   if(!p)return;editPlay(null);fromPlan=p.id;
   $('#plTitle').textContent='Zapisz rozegraną sesję';
   $('#p_date').value=p.date;$('#p_hours').value=p.dur||'';$('#p_mode').value=p.mode||'Przy stole';
-  $('#p_players').value=p.players||'';$('#p_notes').value=[p.place?'Miejsce: '+p.place:'',p.notes||''].filter(Boolean).join('\n');
-  fillBookPick(p.bookId,p.system);drawChips('p');
+  $('#p_players').value=p.players||'';$('#p_gm').value=p.gm||'';$('#p_notes').value=[p.place?'Miejsce: '+p.place:'',p.notes||''].filter(Boolean).join('\n');
+  fillBookPick(p.bookId,p.system);drawGm('p');drawChips('p');
 }
 
 /* pole kampanii usunięte w 1.7 — stare wpisy trafiają na początek notatek */
+function migrateGm(){let ch=false;plays.forEach(p=>{if(p.gm==null){p.gm=p.role==='gm'?ME:'';ch=true}});if(ch)savePlays()}
 function migrateCampaigns(){let ch=false;plays.forEach(p=>{if(p.campaign&&String(p.campaign).trim()){const c='Kampania: '+String(p.campaign).trim();if(!String(p.notes||'').includes(c))p.notes=p.notes?c+'\n'+p.notes:c;ch=true}if('campaign' in p){delete p.campaign;ch=true}});if(ch)savePlays()}
 
 /* ---------- daty, cofanie, przypomnienie o kopii ---------- */
@@ -756,15 +764,29 @@ const splitNames=v=>[...new Set(String(v||'').split(/[,;]+/).map(x=>x.trim()).fi
 const sameName=(a,b)=>a.toLocaleLowerCase('pl')===b.toLocaleLowerCase('pl');
 const findPerson=n=>players.find(p=>sameName(p.name,n));
 function addPlayers(names){let ch=false;names.forEach(n=>{if(n&&!findPerson(n)){players.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:n,note:'',added:Date.now()});ch=true}});if(ch)savePlayers()}
+function drawGm(px){
+  const cur=$('#'+px+'_gm').value;
+  const cnt=n=>plays.filter(x=>x.gm&&sameName(x.gm,n)).length;
+  const names=players.map(p=>p.name).sort((a,b)=>cnt(b)-cnt(a)||a.localeCompare(b,'pl'));
+  if(cur&&cur!==ME&&!names.some(n=>sameName(n,cur)))names.push(cur);
+  $('#'+px+'_gmchips').innerHTML=[ME,...names].map(n=>{const on=cur&&sameName(cur,n);return`<button type="button" data-g="${esc(n)}" class="${on?'on':''}${n===ME?' me':''}" aria-pressed="${!!on}">${esc(n)}</button>`}).join('')+'<button type="button" class="add" data-add>+ Nowy gracz</button>';
+}
+let addTarget=null;
+['p','pl'].forEach(px=>$('#'+px+'_gmchips').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-add')){addTarget={px,kind:'gm'};editPerson();return}
+  const n=b.dataset.g,inp=$('#'+px+'_gm');inp.value=inp.value&&sameName(inp.value,n)?'':n;
+  if(inp.value&&inp.value!==ME){const pl=$('#'+px+'_players');pl.value=splitNames(pl.value).filter(x=>!sameName(x,inp.value)).join(', ')}
+  drawGm(px);drawChips(px)});
 function drawChips(px){
-  px=px||'p';const cur=splitNames($('#'+px+'_players').value);
+  px=px||'p';const cur=splitNames($('#'+px+'_players').value),gmNow=$('#'+px+'_gm')?$('#'+px+'_gm').value:'';
   const order=players.map(p=>[p.name,plays.filter(x=>splitNames(x.players).some(n=>sameName(n,p.name))).length]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'pl'));
   /* imiona z historii, których nie ma w bazie (np. usunięty gracz), nadal widoczne i zaznaczone */
   cur.filter(c=>!findPerson(c)).forEach(c=>order.push([c,0]));
+  if(gmNow&&gmNow!==ME){for(let i=order.length-1;i>=0;i--)if(sameName(order[i][0],gmNow))order.splice(i,1)}
   $('#'+px+'_chips').innerHTML=order.map(([n])=>`<button type="button" data-n="${esc(n)}" class="${cur.some(c=>sameName(c,n))?'on':''}" aria-pressed="${cur.some(c=>sameName(c,n))}">${esc(n)}</button>`).join('')+
     '<button type="button" class="add" data-add>+ Nowy gracz</button>';
 }
-['p','pl'].forEach(px=>$('#'+px+'_chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-add')){editPerson();return}const n=b.dataset.n;let cur=splitNames($('#'+px+'_players').value);
+['p','pl'].forEach(px=>$('#'+px+'_chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-add')){addTarget={px,kind:'players'};editPerson();return}const n=b.dataset.n;let cur=splitNames($('#'+px+'_players').value);
   cur=cur.some(c=>sameName(c,n))?cur.filter(c=>!sameName(c,n)):[...cur,n];$('#'+px+'_players').value=cur.join(', ');drawChips(px)});
 const initials=n=>n.split(/\s+/).map(x=>x[0]||'').join('').slice(0,2).toUpperCase();
 function personStats(name){
@@ -788,7 +810,8 @@ function editPerson(p){
   peEdit=p?p.id:null;$('#peTitle').textContent=p?p.name:'Nowy gracz';$('#peDel').hidden=!p;
   $('#pe_name').value=p?p.name:'';$('#pe_note').value=p?p.note||'':'';
   if(p){const st=personStats(p.name);
-    $('#peStats').innerHTML=`<div class="pstat"><h5>Wspólne granie</h5>${st.ps.length?`${st.ps.length} ${sesje(st.ps.length)} · ${fmtH(st.h)} godz. · pierwsza ${dpl(st.ps[st.ps.length-1].date)}`:'Jeszcze bez sesji.'}
+    const gmN=plays.filter(x=>x.gm&&sameName(x.gm,p.name)).length;
+    $('#peStats').innerHTML=`<div class="pstat">${gmN?`<h5>Mistrz Gry</h5>Prowadził(a) dla Ciebie ${gmN} ${sesje(gmN)}.`:''}<h5>Wspólne granie</h5>${st.ps.length?`${st.ps.length} ${sesje(st.ps.length)} · ${fmtH(st.h)} godz. · pierwsza ${dpl(st.ps[st.ps.length-1].date)}`:'Jeszcze bez sesji.'}
       ${st.sys.length?`<h5>Systemy</h5>${st.sys.map(([s,n])=>`${esc(s)} (${n})`).join(', ')}`:''}
       ${st.lent.length?`<h5>Ma pożyczone</h5><ul>${st.lent.map(b=>`<li>${esc(b.title)}${b.lentDate?' — '+esc(daysTxt(b.lentDate)):''}</li>`).join('')}</ul>`:''}
       ${st.ps.length?`<h5>Ostatnie sesje</h5><ul>${st.ps.slice(0,5).map(x=>`<li>${dpl(x.date)} — ${esc(x.system)}</li>`).join('')}</ul>`:''}</div>`}
@@ -800,13 +823,16 @@ $('#peform').onsubmit=e=>{e.preventDefault();
   const other=findPerson(name);if(other&&other.id!==peEdit){toast('Taki gracz już jest');return}
   if(peEdit){const p=players.find(x=>x.id===peEdit),old=p.name;p.name=name;p.note=note;
     if(old!==name){plays.forEach(x=>{const a=splitNames(x.players);if(a.some(n=>sameName(n,old)))x.players=a.map(n=>sameName(n,old)?name:n).join(', ')});
+      plays.forEach(x=>{if(x.gm&&sameName(x.gm,old))x.gm=name});
+      plans.forEach(x=>{if(x.gm&&sameName(x.gm,old))x.gm=name;const a=splitNames(x.players);if(a.some(n=>sameName(n,old)))x.players=a.map(n=>sameName(n,old)?name:n).join(', ')});savePlans();
       books.forEach(b=>{if(b.lentTo&&sameName(b.lentTo,old))b.lentTo=name});savePlays();save();
       $('#p_players').value=splitNames($('#p_players').value).map(n=>sameName(n,old)?name:n).join(', ')}
     toast('Zapisano')}
   else{players.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,note,added:Date.now()});toast('Dodano gracza');
-    if($('#playSheet').classList.contains('open'))$('#p_players').value=[...splitNames($('#p_players').value),name].join(', ');
-    if($('#planSheet').classList.contains('open'))$('#pl_players').value=[...splitNames($('#pl_players').value),name].join(', ')}
-  savePlayers();close($('#personSheet'));refresh();if($('#playSheet').classList.contains('open'))drawChips('p');if($('#planSheet').classList.contains('open'))drawChips('pl')};
+    const t=addTarget;if(t&&$(t.px==='p'?'#playSheet':'#planSheet').classList.contains('open')){
+      if(t.kind==='gm'){$('#'+t.px+'_gm').value=name}else $('#'+t.px+'_players').value=[...splitNames($('#'+t.px+'_players').value),name].join(', ')}}
+  addTarget=null;
+  savePlayers();close($('#personSheet'));refresh();['p','pl'].forEach(px=>{if($(px==='p'?'#playSheet':'#planSheet').classList.contains('open')){drawGm(px);drawChips(px)}})};
 $('#peDel').onclick=()=>{const i=players.findIndex(x=>x.id===peEdit);if(i<0)return;const[p]=players.splice(i,1);savePlayers();close($('#personSheet'));refresh();
   showUndo(`Usunięto gracza ${p.name}`,()=>{players.splice(Math.min(i,players.length),0,p);savePlayers();refresh()})};
 
@@ -830,6 +856,9 @@ function renderStats(){
   const sysRows=Object.entries(bySys).sort((a,b)=>val(b[1])-val(a[1])||b[1].n-a[1].n).slice(0,8).map(([s,o])=>[s,val(o),`hsl(${hue(s)} 55% 38%)`]);
   const ppl={};Y.forEach(p=>(p.players||'').split(/[,;]+/).map(s=>s.trim()).filter(Boolean).forEach(n=>ppl[n]=(ppl[n]||0)+1));
   const pplRows=Object.entries(ppl).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([c,n])=>[c,n,'var(--wine2)']);
+  const gmo={};Y.filter(p=>p.gm&&p.gm!==ME).forEach(p=>{const o=gmo[p.gm]=gmo[p.gm]||{n:0,h:0};o.n++;o.h+=hrs(p)});
+  const gmRows=Object.entries(gmo).sort((a,b)=>b[1].n-a[1].n||b[1].h-a[1].h).slice(0,6);
+  const gmMx=Math.max(1,...gmRows.map(r=>r[1].n));
   const best=m.reduce((bi,x,i)=>val(x)>val(m[bi])?i:bi,0);
   const unitF=v=>sMetric==='n'?String(v):fmtH(v)+' h';
   const cm=curM>=0?m[curM]:null;
@@ -849,6 +878,7 @@ function renderStats(){
   </div>
   ${sysRows.length?`<div class="card"><h4>Systemy</h4>${hbars(sysRows,unitF)}</div>`:''}
   ${pplRows.length?`<div class="card"><h4>Najczęściej przy stole</h4>${hbars(pplRows,v=>v+'×')}</div>`:''}
+  ${gmRows.length?`<div class="card"><h4>U kogo grałem najczęściej</h4>${gmRows.map(([n,o])=>`<div class="hrow"><span class="nm">${esc(n)}</span><span class="bar"><i style="width:${Math.max(2,o.n/gmMx*100)}%;background:var(--sea)"></i></span><span class="v">${o.n} ${sesje(o.n)} · ${fmtH(o.h)} h</span></div>`).join('')}</div>`:''}
   <div class="card"><h4>Sesje od początku</h4><div class="bm">${all} ${sesje(all)} · ${fmtH(allH)} godz. · ${new Set(plays.map(p=>p.system)).size} systemów · pierwsza sesja ${esc([...plays].sort((a,b)=>a.date.localeCompare(b.date))[0].date.split('-').reverse().join('.'))}</div></div>`;
 }
 const zl=v=>Math.round(v).toLocaleString('pl-PL')+' zł';
@@ -1048,9 +1078,9 @@ $('#expCsv').onclick=()=>{
   deliver(`biblioteka-ttrpg-${stamp()}.csv`,'﻿'+[H.map(q).join(';'),...rows].join('\r\n'),'text/csv');
 };
 $('#expPlaysCsv').onclick=()=>{
-  const H=['Data','System','Rola','Gdzie','Godziny','Kto grał','Ocena','Notatki'];
+  const H=['Data','System','Rola','MG','Gdzie','Godziny','Kto grał','Ocena','Notatki'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const rows=[...plays].sort((a,b)=>a.date.localeCompare(b.date)).map(p=>[p.date,p.system,p.role==='gm'?'MG':'Gracz',p.mode,String(p.hours||'').replace('.',','),p.players,p.rating||'',p.notes].map(q).join(';'));
+  const rows=[...plays].sort((a,b)=>a.date.localeCompare(b.date)).map(p=>[p.date,p.system,p.role==='gm'?'MG':'Gracz',p.gm===ME?'ja':(p.gm||''),p.mode,String(p.hours||'').replace('.',','),p.players,p.rating||'',p.notes].map(q).join(';'));
   deliver(`sesje-ttrpg-${stamp()}.csv`,'﻿'+[H.map(q).join(';'),...rows].join('\r\n'),'text/csv');
 };
 $('#impJson').onclick=()=>$('#impFile').click();
@@ -1058,14 +1088,14 @@ function parseBackup(d){
   const arr=Array.isArray(d)?d:d&&d.books;if(!Array.isArray(arr))throw 0;
   const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const clean=arr.filter(b=>b&&b.title&&b.system).map(b=>{const o={id:String(b.id||nid()),added:+b.added||Date.now(),photo:typeof b.photo==='string'&&b.photo.startsWith('data:image/')?b.photo:''};F.forEach(k=>o[k]=String(b[k]??''));if(!STATUS[o.status])o.status='own';return o});
-  const PK=['date','hours','system','campaign','role','mode','players','notes']; /* campaign: tylko ze starych kopii, przenoszone do notatek */
-  const cleanP=Array.isArray(d.plays)?d.plays.filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&p.system).map(p=>{const o={id:String(p.id||nid()),added:+p.added||Date.now(),rating:Math.min(5,Math.max(0,+p.rating||0))};PK.forEach(k=>o[k]=String(p[k]??''));if(o.role!=='player')o.role='gm';return o}):null;
+  const PK=['date','hours','system','campaign','role','mode','players','notes','gm','bookId']; /* campaign: tylko ze starych kopii, przenoszone do notatek */
+  const cleanP=Array.isArray(d.plays)?d.plays.filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&p.system).map(p=>{const o={id:String(p.id||nid()),added:+p.added||Date.now(),rating:Math.min(5,Math.max(0,+p.rating||0))};PK.forEach(k=>o[k]=String(p[k]??''));if(o.role!=='player')o.role='gm';if(!o.gm&&o.role==='gm')o.gm=ME;if(!o.bookId)delete o.bookId;return o}):null;
   const cleanPl=Array.isArray(d.players)?d.players.filter(p=>p&&p.name).map(p=>({id:String(p.id||nid()),name:String(p.name).slice(0,80),note:String(p.note??''),added:+p.added||Date.now()})):null;
   return{clean,cleanP,cleanPl,cleanPn:Array.isArray(d.plans)?cleanPlans(d.plans):null};
 }
 function cleanPlans(arr){
   const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  return(arr||[]).filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&p.system).map(p=>{const o={id:String(p.id||nid()),added:+p.added||Date.now()};['date','time','dur','mode','place','players','notes','system','bookId'].forEach(k=>o[k]=String(p[k]??''));if(!/^\d{2}:\d{2}$/.test(o.time))o.time='';return o});
+  return(arr||[]).filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&p.system).map(p=>{const o={id:String(p.id||nid()),added:+p.added||Date.now()};['date','time','dur','mode','place','players','notes','system','bookId','gm'].forEach(k=>o[k]=String(p[k]??''));if(!/^\d{2}:\d{2}$/.test(o.time))o.time='';return o});
 }
 function askRestore(d,question){
   const{clean,cleanP,cleanPl,cleanPn}=parseBackup(d);
@@ -1378,7 +1408,7 @@ document.querySelectorAll('.sheet').forEach(sh=>new MutationObserver(()=>{if(!sh
 
 /* ---------- start ---------- */
 (async()=>{await DB.open();books=(await DB.get())||[];plays=(await DB.getK('plays'))||[];players=(await DB.getK('players'))||[];plans=(await DB.getK('plans'))||[];
-  migrateCampaigns();
+  migrateCampaigns();migrateGm();
   if(!(await DB.getK('playersInit'))){addPlayers([...plays.flatMap(p=>splitNames(p.players)),...books.filter(b=>b.status==='lent').map(b=>b.lentTo).filter(Boolean)]);DB.setK('playersInit',1)}
   bk=Object.assign({last:0,since:0,count:0,snooze:0},(await DB.getK('bk'))||{});
   if(!bk.last&&!bk.count&&(books.length||plays.length))bk={last:0,since:Date.now(),count:books.length+plays.length,snooze:0};
