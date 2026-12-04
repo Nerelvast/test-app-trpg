@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.3.5">
+<meta name="app-version" content="2.3.6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -454,7 +454,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.5</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.6</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -648,9 +648,9 @@ let fromPlan=null;
 function editPlay(p){
   fromPlan=null;pEdit=p?p.id:null;$('#plTitle').textContent=p?'Edytuj sesję':'Nowa sesja';$('#pDel').hidden=!p;
   const last=[...plays].sort((a,b)=>b.date.localeCompare(a.date))[0];
-  const d=p?Object.assign({},p,{gm:p.gm!=null&&p.gm!==''?p.gm:(p.role==='gm'?ME:'')}):{date:today(),role:last?last.role:'gm',gm:last?(last.gm||(last.role==='gm'?ME:'')):ME,mode:'Przy stole',system:pst.sys||(last?last.system:''),players:last&&(!pst.sys||last.system===pst.sys)?last.players:'',hours:''};
+  const d=p?Object.assign({},p,{gm:p.gm!=null&&p.gm!==''?p.gm:(p.role==='gm'?ME:'')}):{date:'',role:'',gm:'',mode:'Przy stole',system:'',players:'',hours:'',notes:''}; /* nowa sesja startuje pusta (2.3.6) */
   PF.forEach(k=>$('#p_'+k).value=d[k]??'');rating=p?+p.rating||0:0;drawStars();
-  fillBookPick(p?p.bookId:(last&&!pst.sys?last.bookId:''),d.system);drawGm('p');drawChips('p');open('#playSheet');
+  fillBookPick(p?p.bookId:'',d.system);drawGm('p');drawChips('p');open('#playSheet');
 }
 $('#pList').onclick=e=>{const c=e.target.closest('.play');if(c)editPlay(plays.find(p=>p.id===c.dataset.id))};
 $('#pform').onsubmit=e=>{
@@ -750,9 +750,8 @@ let plEdit=null;
 function editPlan(p){
   plEdit=p?p.id:null;$('#pnTitle').textContent=p?'Edytuj plan sesji':'Zaplanuj sesję';$('#plDel').hidden=!p;
   const lastPlan=[...plans].sort((a,b)=>(b.mod||0)-(a.mod||0))[0],lastPlay=[...plays].sort((a,b)=>b.date.localeCompare(a.date))[0];
-  const src=lastPlan||{};const d=p||{date:today(),time:src.time||'18:00',dur:src.dur||(lastPlay&&lastPlay.hours)||'4',mode:src.mode||(lastPlay&&lastPlay.mode)||'Przy stole',
-    bookId:src.bookId||(lastPlay&&lastPlay.bookId)||'',system:src.system||(lastPlay&&lastPlay.system)||'',players:src.players||(lastPlay&&lastPlay.players)||'',place:src.place||'',notes:''};
-  if(!p)d.gm=src.gm!=null?src.gm:(lastPlay?(lastPlay.gm||(lastPlay.role==='gm'?ME:'')):ME);
+  /* nowy plan startuje pusty (2.3.6) — wszystko wybierasz sam */
+  const d=p||{date:'',time:'',dur:'',mode:'Przy stole',bookId:'',system:'',players:'',place:'',notes:'',gm:''};
   ['date','time','dur','mode','place','players','notes','gm'].forEach(k=>$('#pl_'+k).value=d[k]??'');
   if(!$('#pl_mode').value)$('#pl_mode').value='Przy stole';
   fillCorePick('pl',d.bookId,d.system);drawGm('pl');drawChips('pl');open('#planSheet');
