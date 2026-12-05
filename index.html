@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.3.6">
+<meta name="app-version" content="2.3.7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -454,7 +454,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.6</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.7</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -1163,7 +1163,8 @@ function parseBackup(d){
 }
 function cleanPlans(arr){
   const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  return(arr||[]).filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&p.system).map(p=>{const o={id:String(p.id||nid()),added:+p.added||Date.now()};['date','time','dur','mode','place','players','notes','system','bookId','gm'].forEach(k=>o[k]=String(p[k]??''));if(!/^\d{2}:\d{2}$/.test(o.time))o.time='';return o});
+  return(arr||[]).filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&p.system).map(p=>{const o={id:String(p.id||nid()),added:+p.added||Date.now()};['date','time','dur','mode','place','players','notes','system','bookId','gm'].forEach(k=>o[k]=String(p[k]??''));
+    if(p.cal&&+p.cal.at)o.cal={at:+p.cal.at,sig:String(p.cal.sig||'')}; /* „dodano do kalendarza” — synchronizowane od 2.3.7 */if(!/^\d{2}:\d{2}$/.test(o.time))o.time='';return o});
 }
 function askRestore(d,question){
   const{clean,cleanP,cleanPl,cleanPn}=parseBackup(d);
@@ -1350,11 +1351,11 @@ function mergeKind(L,R,tl,tr){
   const T=Object.assign({},tr);for(const id in tl)T[id]=Math.max(T[id]||0,tl[id]);
   const map=new Map(),order=[];
   for(const r of L){map.set(r.id,r);order.push(r.id)}
-  for(const r of R){if(!r||!r.id)continue;const cur=map.get(r.id);if(!cur){map.set(r.id,r);order.push(r.id)}else if((r.mod||0)>(cur.mod||0))map.set(r.id,r)}
+  for(const r of R){if(!r||!r.id)continue;const cur=map.get(r.id);if(!cur){map.set(r.id,r);order.push(r.id)}else if((r.mod||0)>(cur.mod||0)||((r.mod||0)===(cur.mod||0)&&r.cal&&!cur.cal))map.set(r.id,r)}
   const old=Date.now()-180*DAY;for(const id in T)if(T[id]<old)delete T[id];
   return{arr:order.map(id=>map.get(id)).filter(r=>!(T[r.id]&&T[r.id]>=(r.mod||0))),tomb:T};
 }
-function canon(o){return JSON.stringify(KINDS.map(k=>(o[k]||[]).map(r=>r.id+':'+(r.mod||0)).sort()))+JSON.stringify(KINDS.map(k=>Object.entries((o.tomb||{})[k]||{}).sort()))}
+function canon(o){return JSON.stringify(KINDS.map(k=>(o[k]||[]).map(r=>r.id+':'+(r.mod||0)+(r.cal?':c'+r.cal.at:'')).sort()))+JSON.stringify(KINDS.map(k=>Object.entries((o.tomb||{})[k]||{}).sort()))}
 function cleanRemote(R){ /* dane z pliku traktujemy jak dane z kopii zapasowej */
   const p=parseBackup({books:R.books||[],plays:R.plays||[],players:R.players||[]});
   const keepMod=(src,arr)=>{const m=new Map((src||[]).map(r=>[String(r.id),+r.mod||0]));arr.forEach(r=>r.mod=m.get(r.id)||0);return arr};
