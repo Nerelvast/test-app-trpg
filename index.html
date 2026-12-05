@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.3.7">
+<meta name="app-version" content="2.3.8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -171,6 +171,8 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .toplist li b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toplist li span{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .tag.prio1{border-color:var(--warn);color:var(--warn)}
+.renrow{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:15px}
+.renrow span{display:block;color:var(--mute);font-size:14px;margin-top:3px}
 .combo{position:relative}
 .grid .combo input{padding-right:48px}
 .combo .cbtn{position:absolute;right:1px;top:1px;bottom:1px;width:46px;border:0;border-radius:0 10px 10px 0;background:transparent;color:var(--mute);cursor:pointer;display:grid;place-items:center}
@@ -454,7 +456,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.7</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.8</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -503,6 +505,15 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
       <button type="submit" class="btn pri">Zapisz</button>
     </div>
   </form>
+</div>
+
+<div class="sheet" id="renameSheet" role="alertdialog" aria-modal="true" aria-labelledby="renH">
+  <div class="panel">
+    <h3><span id="renH">Zmienić wszędzie?</span><button type="button" class="x" id="renX" aria-label="Zamknij">×</button></h3>
+    <div id="renBody"></div>
+    <p class="note">„Zmień wszędzie” poprawi tę wartość także w pozostałych książkach (i sesjach, jeśli dotyczy), żeby stara nazwa zniknęła z list i statystyk.</p>
+    <div class="btns"><button type="button" class="btn" id="renOne">Tylko w tej książce</button><button type="button" class="btn pri" id="renAll">Zmień wszędzie</button></div>
+  </div>
 </div>
 
 <div class="sheet" id="confirmSheet" role="alertdialog" aria-modal="true">
@@ -1094,14 +1105,44 @@ $('#form').onsubmit=e=>{
   if(d.status!=='lent'){d.lentTo='';d.lentDate=''}else{if(d.lentTo)addPlayers([d.lentTo]);if(!d.lentDate)d.lentDate=today()}
   const prev=editId&&books.find(b=>b.id===editId);
   if(d.status!=='want'&&prev&&prev.status==='want'&&!d.buyDate)d.buyDate=today();
-  if(editId){Object.assign(books.find(b=>b.id===editId),d);toast('Zapisano zmiany')}
+  let ren=null;
+  if(editId){const old={system:prev.system,edition:prev.edition,publisher:prev.publisher,id:prev.id};Object.assign(prev,d);toast('Zapisano zmiany');ren=renameCandidates(old,d)}
   else{
     const dup=books.find(b=>b.title.toLowerCase()===d.title.toLowerCase()&&b.system.toLowerCase()===d.system.toLowerCase()&&b.status!=='want');
     books.push({...d,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now()});
     toast(dup?'Dodano — uwaga, masz już taki tytuł!':'Dodano do biblioteki');
   }
   save();close($('#editSheet'));refresh();
+  if(ren)askRename(ren);
 };
+/* zmiana nazwy systemu, edycji lub wydawcy we wszystkich miejscach (2.3.8) */
+function renameCandidates(old,d){
+  const t=v=>String(v||'').trim(),out=[];
+  const oS=t(old.system),nS=t(d.system),oE=t(old.edition),nE=t(d.edition),oP=t(old.publisher),nP=t(d.publisher);
+  if(oS&&nS&&oS!==nS){const nb=books.filter(b=>b.id!==old.id&&t(b.system)===oS).length,np=plays.filter(p=>t(p.system)===oS).length+plans.filter(p=>t(p.system)===oS).length;if(nb||np)out.push({k:'system',o:oS,n:nS,nb,np})}
+  if(oE&&nE&&oE!==nE){const sys=[oS,nS];const nb=books.filter(b=>b.id!==old.id&&t(b.edition)===oE&&sys.includes(t(b.system))).length;if(nb)out.push({k:'edition',o:oE,n:nE,nb,np:0,sys})}
+  if(oP&&nP&&oP!==nP){const nb=books.filter(b=>b.id!==old.id&&t(b.publisher)===oP).length;if(nb)out.push({k:'publisher',o:oP,n:nP,nb,np:0})}
+  return out.length?out:null;
+}
+const REN_L={system:'System',edition:'Edycja',publisher:'Wydawca'};
+const ksiazek=n=>n===1?'książce':'książkach';
+let renPending=null;
+function askRename(list){
+  renPending=list;
+  $('#renBody').innerHTML=list.map(r=>`<div class="renrow"><b>${REN_L[r.k]}:</b> „${esc(r.o)}” → „${esc(r.n)}”<span>„${esc(r.o)}” występuje jeszcze w ${[r.nb?`${r.nb} ${ksiazek(r.nb)}`:'',r.np?`${r.np} ${r.np===1?'sesji lub planie':'sesjach lub planach'}`:''].filter(Boolean).join(' oraz ')}.</span></div>`).join('');
+  open('#renameSheet');
+}
+$('#renAll').onclick=()=>{
+  const t=v=>String(v||'').trim();let nb=0,np=0;
+  (renPending||[]).forEach(r=>{
+    if(r.k==='system'){books.forEach(b=>{if(t(b.system)===r.o){b.system=r.n;nb++}});[...plays,...plans].forEach(p=>{if(t(p.system)===r.o){p.system=r.n;np++}})}
+    if(r.k==='edition'){books.forEach(b=>{if(t(b.edition)===r.o&&r.sys.includes(t(b.system))){b.edition=r.n;nb++}})}
+    if(r.k==='publisher'){books.forEach(b=>{if(t(b.publisher)===r.o){b.publisher=r.n;nb++}})}
+  });
+  save();if(np){savePlays();savePlans()}renPending=null;close($('#renameSheet'));refresh();toast('Zmieniono wszędzie');
+};
+$('#renOne').onclick=()=>{renPending=null;close($('#renameSheet'))};
+$('#renX').onclick=()=>{renPending=null;close($('#renameSheet'))};
 $('#delBtn').onclick=()=>{const i=books.findIndex(x=>x.id===editId);if(i<0)return;const[b]=books.splice(i,1);save();close($('#editSheet'));refresh();
   showUndo(`Usunięto „${b.title}”`,()=>{books.splice(Math.min(i,books.length),0,b);save();refresh()})};
 $('#boughtBtn').onclick=()=>{const b=books.find(x=>x.id===editId);if(!b)return;
@@ -1444,7 +1485,7 @@ const COMBO={system:'systemy',edition:'edycje',publisher:'wydawcy',loc:'miejsca'
 const COMBO_G={system:'systemów',edition:'edycji',publisher:'wydawców',loc:'miejsc',lentTo:'osób',p_other:'gier bez podręcznika',pl_other:'gier bez podręcznika'};
 function comboValues(id){
   const sys=$('#system').value.trim(),cnt=new Map(),add=(v,bonus,real)=>{v=String(v||'').trim();if(!v)return;const o=cnt.get(v)||{w:0,n:0};o.w+=1+(bonus||0);if(real!==false)o.n++;cnt.set(v,o)};
-  if(id==='system'){books.forEach(b=>add(b.system));plays.forEach(p=>add(p.system,-1,false))}
+  if(id==='system'){books.forEach(b=>add(b.system))} /* tylko z książek (2.3.8) */
   else if(id==='edition'){const same=books.filter(b=>b.system===sys&&b.edition);(same.length?same:books).forEach(b=>add(b.edition))}
   else if(id==='publisher'){books.forEach(b=>add(b.publisher))}
   else if(id==='loc'){books.forEach(b=>add(b.loc))}
