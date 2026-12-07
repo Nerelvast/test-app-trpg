@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.3.8">
+<meta name="app-version" content="2.3.9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -146,7 +146,9 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 :root[data-theme=dark] .grid select,:root[data-theme=dark] .filters select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a79fae' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .grid select,:root:not([data-theme=light]) .filters select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a79fae' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}}
 .filters select{padding-left:9px;padding-right:24px;background-position:right 5px center;background-size:16px 16px}
-.planadd{width:100%;margin-bottom:12px}
+.planadd{width:100%;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:10px;border:2px solid var(--sea);color:var(--sea);background:color-mix(in srgb,var(--sea) 14%,transparent);font-size:16px}
+.planadd svg{width:22px;height:22px;flex:none}
+.tpick{display:flex;align-items:center;gap:6px}.tpick select{flex:1;min-width:0;padding-right:30px!important;background-position:right 7px center!important}.tpick span{font-weight:700;color:var(--mute)}
 .plancard{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--sea);border-radius:14px;padding:12px 14px;margin-bottom:10px}
 .plancard.late{border-left-color:#c77d14}
 .plancard .pk{font-size:13px;color:var(--mute);font-weight:600}
@@ -359,7 +361,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <h3><span id="pnTitle">Zaplanuj sesję</span><button type="button" class="x" data-close aria-label="Zamknij">×</button></h3>
     <div class="grid">
       <div><label for="pl_date">Data *</label><input id="pl_date" type="date" required></div>
-      <div><label for="pl_time">Godzina</label><input id="pl_time" type="time"></div>
+      <div><label for="pl_hh">Godzina</label><input id="pl_time" type="hidden"><div class="tpick"><select id="pl_hh" aria-label="Godzina"></select><span>:</span><select id="pl_mm" aria-label="Minuty"></select></div></div>
       <div><label for="pl_dur">Czas gry (godz.)</label><input id="pl_dur" inputmode="decimal" placeholder="np. 4"></div>
       <div><label for="pl_mode">Gdzie</label><select id="pl_mode"><option>Przy stole</option><option>Online</option><option>Konwent</option></select></div>
       <div class="full"><label for="pl_book">System *</label><select id="pl_book" required></select><input type="hidden" id="pl_system">
@@ -456,7 +458,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.8</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.3.9</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -708,6 +710,17 @@ function fillCorePick(px,selId,sysName){
 function sessLabel(x){const bk=x&&x.bookId&&books.find(b=>b.id===x.bookId);return(bk&&bk.sessName&&bk.sessName.trim())||(x&&x.system)||''}
 /* ---------- planowane sesje ---------- */
 const DOW=['niedziela','poniedziałek','wtorek','środa','czwartek','piątek','sobota'];
+/* wybór godziny z list zamiast systemowego zegara (2.3.9) */
+const p2=n=>String(n).padStart(2,'0');
+function setTPick(t){
+  const m=/^(\d{2}):(\d{2})$/.exec(t||''),hh=$('#pl_hh'),mm=$('#pl_mm');
+  hh.innerHTML='<option value="">—</option>'+Array.from({length:24},(_,i)=>`<option>${p2(i)}</option>`).join('');
+  const mins=Array.from({length:12},(_,i)=>p2(i*5));if(m&&!mins.includes(m[2]))mins.push(m[2]),mins.sort();
+  mm.innerHTML=mins.map(v=>`<option>${v}</option>`).join('');
+  hh.value=m?m[1]:'';mm.value=m?m[2]:'00';mm.disabled=!m;
+}
+function readTPick(){const h=$('#pl_hh').value;$('#pl_time').value=h?h+':'+$('#pl_mm').value:''}
+document.addEventListener('change',e=>{if(e.target.id==='pl_hh'){$('#pl_mm').disabled=!e.target.value}});
 const planKey=p=>p.date+'T'+(p.time||'99:99');
 function planWhen(p){const d=new Date(p.date+'T00:00:00');const dn=DOW[d.getDay()];return `${dn[0].toUpperCase()+dn.slice(1)}, ${+p.date.slice(8)} ${MON[+p.date.slice(5,7)-1]}${p.time?' · '+p.time:''}`}
 function gcalUrl(p){
@@ -724,7 +737,7 @@ function gcalUrl(p){
 function renderPlanBox(){
   const B=$('#planBox'),td=today();
   const ps=[...plans].sort((a,b)=>planKey(a).localeCompare(planKey(b)));
-  if(!ps.length){B.innerHTML='<button type="button" class="btn planadd" id="planAdd">Zaplanuj sesję</button>';return}
+  if(!ps.length){B.innerHTML='<button type="button" class="btn planadd" id="planAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg>Zaplanuj sesję</button>';return}
   const late=ps.filter(p=>p.date<td),up=ps.filter(p=>p.date>=td),first=late[0]||up[0],rest=ps.filter(p=>p!==first);
   const isLate=first.date<td;
   B.innerHTML=`<div class="plancard${isLate?' late':''}">
@@ -744,7 +757,7 @@ function renderPlanBox(){
       </div>
     </div>
     ${rest.length?`<div class="planmore">${rest.map(p=>`<div class="pmrow"><button type="button" class="pm-main" data-plan-edit="${esc(p.id)}"><b>${esc(planWhen(p))}</b><span>${esc(sessLabel(p))}${p.cal?(calChanged(p)?' · ⚠ zmieniony po dodaniu do kalendarza':' · ✓ w kalendarzu'):''}</span></button><a class="pm-cal${p.cal&&!calChanged(p)?' done':''}" data-gcal="${esc(p.id)}" href="${esc(gcalUrl(p))}" target="_blank" rel="noopener">${p.cal?'Ponownie':'Do kalendarza'}</a></div>`).join('')}</div>`:''}
-    <button type="button" class="btn planadd" id="planAdd">Zaplanuj kolejną sesję</button>`;
+    <button type="button" class="btn planadd" id="planAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg>Zaplanuj kolejną sesję</button>`;
 }
 function daysTo(d){const n=Math.round((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);return n===1?'jutro':n<5?`za ${n} dni`:`za ${n} dni`}
 const planSig=p=>[p.date,p.time,p.dur,p.place,p.system,p.bookId,p.gm,p.players].join('|');
@@ -763,13 +776,13 @@ function editPlan(p){
   const lastPlan=[...plans].sort((a,b)=>(b.mod||0)-(a.mod||0))[0],lastPlay=[...plays].sort((a,b)=>b.date.localeCompare(a.date))[0];
   /* nowy plan startuje pusty (2.3.6) — wszystko wybierasz sam */
   const d=p||{date:'',time:'',dur:'',mode:'Przy stole',bookId:'',system:'',players:'',place:'',notes:'',gm:''};
-  ['date','time','dur','mode','place','players','notes','gm'].forEach(k=>$('#pl_'+k).value=d[k]??'');
+  ['date','time','dur','mode','place','players','notes','gm'].forEach(k=>$('#pl_'+k).value=d[k]??'');setTPick(d.time);
   if(!$('#pl_mode').value)$('#pl_mode').value='Przy stole';
   fillCorePick('pl',d.bookId,d.system);drawGm('pl');drawChips('pl');open('#planSheet');
 }
 $('#plform').onsubmit=e=>{
   e.preventDefault();const wc=withCal;withCal=false;
-  const d={};['date','time','dur','mode','place','players','notes','gm'].forEach(k=>d[k]=$('#pl_'+k).value.trim());
+  readTPick();const d={};['date','time','dur','mode','place','players','notes','gm'].forEach(k=>d[k]=$('#pl_'+k).value.trim());
   d.system=$('#pl_system').value;d.bookId=$('#pl_book').value==='__other'?'':$('#pl_book').value;
   if($('#pl_book').value==='__other'){d.system=$('#pl_other').value.trim();if(!d.system){toast('Wpisz nazwę gry');$('#pl_other').focus();return}}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)){toast('Podaj datę');return}
