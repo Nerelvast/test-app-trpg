@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.4.0">
+<meta name="app-version" content="2.5.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -173,6 +173,20 @@ textarea.tall{min-height:120px}
 .logrow span.none{color:var(--mute);font-style:italic}
 .lastnote{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--field);border:1px solid var(--line);font-size:14px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .lastnote b{color:var(--mute);font-weight:600}
+.pmoved{font-size:14px;color:var(--mute);margin-top:2px}
+.pmcal.mv{color:var(--mute);font-weight:500}
+.mvbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px}.mvbtn svg{width:18px;height:18px}
+.pmrow .pm-ico{flex:none;width:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);cursor:pointer;padding:4px 0;text-decoration:none;font:inherit}
+.pmrow .pm-ico svg{width:20px;height:20px}.pmrow .pm-ico span{font-size:11px;color:var(--mute)}
+.pmrow .pm-ico.cal{border-color:var(--sea);color:var(--sea)}.pmrow .pm-ico.cal span{color:var(--sea)}
+.pmrow .pm-ico.cal.done{border-color:var(--line);color:var(--mute)}.pmrow .pm-ico.cal.done span{color:var(--mute)}
+.planmore.tbd .pmrow{border-style:dashed}
+.mvinfo{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px}
+.mvinfo b{display:block;font-size:16px}.mvinfo span{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+#mvWhen.off{opacity:.4}
+.mvtbd{display:flex;gap:12px;align-items:flex-start;margin:16px 0 4px;padding:12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.mvtbd input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--sea)}
+.mvtbd b{display:block;font-size:15px}.mvtbd small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
 .planadd{width:100%;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:10px;border:2px solid var(--sea);color:var(--sea);background:color-mix(in srgb,var(--sea) 14%,transparent);font-size:16px}
 .planadd svg{width:22px;height:22px;flex:none}
 .tpick{display:flex;align-items:center;gap:6px}.tpick select{flex:1;min-width:0;padding-right:30px!important;background-position:right 7px center!important}.tpick span{font-weight:700;color:var(--mute)}
@@ -365,6 +379,19 @@ textarea.tall{min-height:120px}
   <button data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statystyki</button>
 </nav>
 
+<div class="sheet" id="moveSheet" role="dialog" aria-modal="true" aria-labelledby="mvTitle">
+  <div class="panel">
+    <h3><span id="mvTitle">Przełóż sesję</span><button type="button" class="x" data-close aria-label="Zamknij">×</button></h3>
+    <div class="mvinfo" id="mvInfo"></div>
+    <div class="grid" id="mvWhen">
+      <div><label for="mv_date">Nowa data</label><input id="mv_date" type="date"></div>
+      <div><label for="mv_hh">Godzina</label><div class="tpick"><select id="mv_hh" aria-label="Godzina"></select><span>:</span><select id="mv_mm" aria-label="Minuty"></select></div></div>
+    </div>
+    <label class="mvtbd" id="mvTbdRow"><input type="checkbox" id="mv_tbd"><span><b>Termin jeszcze nieznany</b><small>Sesja trafi do „Do ustalenia”. Gra, MG i gracze zostaną zapamiętani.</small></span></label>
+    <div class="btns"><button type="button" class="btn" data-close>Anuluj</button><button type="button" class="btn pri" id="mvOk">Przełóż</button></div>
+  </div>
+</div>
+
 <div class="sheet" id="campSheet" role="dialog" aria-modal="true" aria-labelledby="cTitle">
   <form class="panel" id="cform" autocomplete="off">
     <h3><span id="cTitle">Nowa kampania</span><button type="button" class="x" data-close aria-label="Zamknij">×</button></h3>
@@ -512,7 +539,7 @@ textarea.tall{min-height:120px}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.4.0</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.5.0</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -876,13 +903,13 @@ function gcalUrl(p){
 }
 function renderPlanBox(){
   const B=$('#planBox'),td=today();
-  const ps=[...plans].sort((a,b)=>planKey(a).localeCompare(planKey(b)));
-  if(!ps.length){B.innerHTML='<button type="button" class="btn planadd" id="planAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg>Zaplanuj sesję</button>';return}
+  const ps=[...plans].filter(p=>!p.tbd).sort((a,b)=>planKey(a).localeCompare(planKey(b)));
+  if(!ps.length){B.innerHTML=tbdHtml()+'<button type="button" class="btn planadd" id="planAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg>Zaplanuj sesję</button>';return}
   const late=ps.filter(p=>p.date<td),up=ps.filter(p=>p.date>=td),first=late[0]||up[0],rest=ps.filter(p=>p!==first);
   const isLate=first.date<td;
   B.innerHTML=`<div class="plancard${isLate?' late':''}">
       <div class="pk">${isLate?'Sesja z przeszłości — zapisz ją jako rozegraną albo usuń':first.date===td?'Dzisiejsza sesja':'Następna sesja'}${!isLate&&first.date!==td?` · ${daysTo(first.date)}`:''}</div>
-      <div class="pw">${esc(planWhen(first))}</div>
+      <div class="pw">${esc(planWhen(first))}</div>${first.moved?`<div class="pmoved">↻ przełożona z ${esc(shortWhen(first.moved))}</div>`:''}
       <div class="pi">${esc(sessLabel(first))}${first.dur?' · '+esc(fmtH(parseFloat(String(first.dur).replace(',','.'))||0))+' h':''}</div>
       ${first.gm?`<div class="pp">MG: ${esc(first.gm===ME?'ja':first.gm)}</div>`:''}
       ${first.players?`<div class="pp">${esc(first.players)}</div>`:''}
@@ -893,13 +920,43 @@ function renderPlanBox(){
         <a class="btn gcal" data-gcal="${esc(first.id)}" href="${esc(gcalUrl(first))}" target="_blank" rel="noopener">${first.cal?'Dodaj ponownie do kalendarza':'Dodaj do Kalendarza Google'}</a>
       </div>
       <div class="btns" style="margin-top:6px">
+        <button type="button" class="btn mvbtn" data-plan-move="${esc(first.id)}">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/><path d="M12 8v4l2.5 2"/></svg>'}Przełóż</button>
         <button type="button" class="btn" data-plan-edit="${esc(first.id)}">Edytuj</button>
-        <button type="button" class="btn" data-plan-done="${esc(first.id)}">Zapisz jako rozegraną</button>
       </div>
+      <div class="btns" style="margin-top:6px"><button type="button" class="btn" data-plan-done="${esc(first.id)}">Zapisz jako rozegraną</button></div>
     </div>
-    ${rest.length?`<div class="planmore">${rest.map(p=>`<div class="pmrow"><button type="button" class="pm-main" data-plan-edit="${esc(p.id)}"><b>${esc(planWhen(p))}${p.cal?(calChanged(p)?' <i class="pmcal warn">⚠ zmieniony</i>':' <i class="pmcal">✓ w kalendarzu</i>'):''}</b><span>${esc(sessLabel(p))}${p.gm?' · MG: '+esc(p.gm===ME?'ja':p.gm):''}</span></button><a class="pm-cal${p.cal&&!calChanged(p)?' done':''}" data-gcal="${esc(p.id)}" href="${esc(gcalUrl(p))}" target="_blank" rel="noopener">${p.cal?'Ponownie':'Do kalendarza'}</a></div>`).join('')}</div>`:''}
+    ${rest.length?`<div class="planmore">${rest.map(p=>`<div class="pmrow"><button type="button" class="pm-main" data-plan-edit="${esc(p.id)}"><b>${esc(planWhen(p))}${p.cal?(calChanged(p)?' <i class="pmcal warn">⚠ zmieniony</i>':' <i class="pmcal">✓ w kalendarzu</i>'):''}${p.moved?`<i class="pmcal mv">↻ przełożona z ${esc(shortWhen(p.moved))}</i>`:''}</b><span>${esc(sessLabel(p))}${p.gm?' · MG: '+esc(p.gm===ME?'ja':p.gm):''}</span></button><a class="pm-ico cal${p.cal&&!calChanged(p)?' done':''}" data-gcal="${esc(p.id)}" href="${esc(gcalUrl(p))}" target="_blank" rel="noopener" aria-label="${p.cal?'Dodaj ponownie do kalendarza':'Dodaj do kalendarza'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg><span>${p.cal?'Ponownie':'Kalendarz'}</span></a><button type="button" class="pm-ico" data-plan-move="${esc(p.id)}" aria-label="Przełóż"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/><path d="M12 8v4l2.5 2"/></svg><span>Przełóż</span></button></div>`).join('')}</div>`:''}${tbdHtml()}
     <button type="button" class="btn planadd" id="planAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg>Zaplanuj kolejną sesję</button>`;
 }
+/* przekładanie i sesje „do ustalenia” (2.5.0) */
+function shortWhen(d){const x=new Date(d+'T00:00:00');return DOW[x.getDay()].slice(0,3)+'., '+(+d.slice(8))+' '+MON[+d.slice(5,7)-1]}
+function tbdHtml(){
+  const L=plans.filter(p=>p.tbd).sort((a,b)=>a.date.localeCompare(b.date));if(!L.length)return'';
+  return `<div class="chead">Do ustalenia · ${L.length}</div><div class="planmore tbd">${L.map(p=>`<div class="pmrow"><button type="button" class="pm-main" data-plan-edit="${esc(p.id)}"><b>${esc(sessLabel(p))}</b><span>Odwołana · miała być ${esc(shortWhen(p.date))}${p.gm?' · MG: '+esc(p.gm===ME?'ja':p.gm):''}</span></button><button type="button" class="pm-cal" data-plan-move="${esc(p.id)}">Ustal termin</button></div>`).join('')}</div>`;
+}
+let mvId=null;
+function openMove(p){
+  if(!p)return;mvId=p.id;const t=!!p.tbd;
+  $('#mvTitle').textContent=t?'Ustal termin':'Przełóż sesję';
+  $('#mvInfo').innerHTML=`<b>${esc(sessLabel(p))}</b><span>${t?'Odwołana · miała być '+esc(shortWhen(p.date)+(p.time?' · '+p.time:'')):'Teraz: '+esc(planWhen(p))}</span>`;
+  $('#mv_date').value='';setTPickX('mv',p.time);$('#mv_tbd').checked=false;$('#mvTbdRow').hidden=t;mvToggle();
+  $('#mvOk').textContent=t?'Ustal termin':'Przełóż';open('#moveSheet');
+}
+function setTPickX(px,t){const m=/^(\d{2}):(\d{2})$/.exec(t||''),hh=$('#'+px+'_hh'),mm=$('#'+px+'_mm');
+  hh.innerHTML='<option value="">—</option>'+Array.from({length:24},(_,i)=>`<option>${p2(i)}</option>`).join('');
+  const mins=Array.from({length:12},(_,i)=>p2(i*5));if(m&&!mins.includes(m[2]))mins.push(m[2]),mins.sort();
+  mm.innerHTML=mins.map(v=>`<option>${v}</option>`).join('');hh.value=m?m[1]:'';mm.value=m?m[2]:'00';mm.disabled=!m}
+function mvToggle(){const t=$('#mv_tbd').checked;$('#mvWhen').classList.toggle('off',t);['mv_date','mv_hh','mv_mm'].forEach(id=>$('#'+id).disabled=t||(id==='mv_mm'&&!$('#mv_hh').value));$('#mvOk').textContent=t?'Odwołaj, termin później':$('#mvTitle').textContent==='Ustal termin'?'Ustal termin':'Przełóż'}
+$('#mv_tbd').onchange=mvToggle;$('#mv_hh').onchange=()=>{$('#mv_mm').disabled=!$('#mv_hh').value};
+$('#mvOk').onclick=()=>{
+  const p=plans.find(x=>x.id===mvId);if(!p)return;
+  if($('#mv_tbd').checked){p.tbd='1';delete p.moved;savePlans();close($('#moveSheet'));refresh();toast('Sesja odwołana — czeka w „Do ustalenia”');return}
+  const d=$('#mv_date').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast('Wybierz nową datę');$('#mv_date').focus();return}
+  const h=$('#mv_hh').value,t=h?h+':'+$('#mv_mm').value:'';
+  if(!p.tbd&&d===p.date&&t===p.time){toast('To ten sam termin');return}
+  if(d!==p.date||p.tbd)p.moved=p.date;delete p.tbd;p.date=d;p.time=t;
+  savePlans();close($('#moveSheet'));refresh();toast('Przełożono na '+shortWhen(d)+(t?' · '+t:''));
+};
 function daysTo(d){const n=Math.round((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);return n===1?'jutro':n<5?`za ${n} dni`:`za ${n} dni`}
 const planSig=p=>[p.date,p.time,p.dur,p.place,p.system,p.bookId,p.gm,p.players].join('|');
 const calChanged=p=>!!(p.cal&&p.cal.sig!==planSig(p));
@@ -909,6 +966,7 @@ $('#planBox').addEventListener('click',e=>{
   const g=e.target.closest('[data-gcal]');if(g){markCal(plans.find(p=>p.id===g.dataset.gcal));return}
   if(e.target.closest('#planAdd')){editPlan(null);return}
   const ed=e.target.closest('[data-plan-edit]');if(ed){editPlan(plans.find(p=>p.id===ed.dataset.planEdit));return}
+  const mv=e.target.closest('[data-plan-move]');if(mv){openMove(plans.find(p=>p.id===mv.dataset.planMove));return}
   const dn=e.target.closest('[data-plan-done]');if(dn){planToPlay(plans.find(p=>p.id===dn.dataset.planDone))}
 });
 let plEdit=null;
@@ -929,7 +987,7 @@ $('#plform').onsubmit=e=>{
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)){toast('Podaj datę');return}
   if(!d.system){toast('Wybierz system');return}
   d.players=splitNames(d.players).filter(n=>!d.gm||!sameName(n,d.gm)).join(', ');addPlayers(splitNames(d.players));if(d.gm&&d.gm!==ME)addPlayers([d.gm]);
-  let plan;if(plEdit){plan=plans.find(p=>p.id===plEdit);Object.assign(plan,d)}
+  let plan;if(plEdit){plan=plans.find(p=>p.id===plEdit);if(plan.tbd&&plan.date!==d.date){plan.moved=plan.date;delete plan.tbd}Object.assign(plan,d)}
   else{plan={...d,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now()};plans.push(plan)}
   const wasEdit=!!plEdit;
   if(wc){plan.cal={at:Date.now(),sig:planSig(plan)};try{window.open(gcalUrl(plan),'_blank','noopener')}catch(x){}}
@@ -1363,7 +1421,7 @@ function cleanCamps(arr){ /* kampanie (2.4.0) */
 }
 function cleanPlans(arr){
   const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  return(arr||[]).filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&p.system).map(p=>{const o={id:String(p.id||nid()),added:+p.added||Date.now()};['date','time','dur','mode','place','players','notes','system','bookId','gm'].forEach(k=>o[k]=String(p[k]??''));
+  return(arr||[]).filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&p.system).map(p=>{const o={id:String(p.id||nid()),added:+p.added||Date.now()};['date','time','dur','mode','place','players','notes','system','bookId','gm','tbd','moved'].forEach(k=>o[k]=String(p[k]??''));if(o.tbd!=='1')delete o.tbd;if(!/^\d{4}-\d{2}-\d{2}$/.test(o.moved))delete o.moved;
     if(p.cal&&+p.cal.at)o.cal={at:+p.cal.at,sig:String(p.cal.sig||'')}; /* „dodano do kalendarza” — synchronizowane od 2.3.7 */if(!/^\d{2}:\d{2}$/.test(o.time))o.time='';return o});
 }
 function askRestore(d,question){
