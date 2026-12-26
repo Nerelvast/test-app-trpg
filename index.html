@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Biblioteka TTRPG</title>
 <meta name="theme-color" content="#5e1b2d">
-<meta name="app-version" content="2.5.0">
+<meta name="app-version" content="2.5.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteka TTRPG">
@@ -187,6 +187,12 @@ textarea.tall{min-height:120px}
 .mvtbd{display:flex;gap:12px;align-items:flex-start;margin:16px 0 4px;padding:12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
 .mvtbd input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--sea)}
 .mvtbd b{display:block;font-size:15px}.mvtbd small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--field)}
+.seg button{flex:1;min-height:46px;background:transparent;border:0;color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--sea);color:#fff}
+.campbox{margin-top:8px}
+#pNextRow{margin-bottom:8px}
 .planadd{width:100%;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:10px;border:2px solid var(--sea);color:var(--sea);background:color-mix(in srgb,var(--sea) 14%,transparent);font-size:16px}
 .planadd svg{width:22px;height:22px;flex:none}
 .tpick{display:flex;align-items:center;gap:6px}.tpick select{flex:1;min-width:0;padding-right:30px!important;background-position:right 7px center!important}.tpick span{font-weight:700;color:var(--mute)}
@@ -425,9 +431,13 @@ textarea.tall{min-height:120px}
       <div><label for="p_mode">Gdzie</label><select id="p_mode"><option>Przy stole</option><option>Online</option><option>Konwent</option></select></div>
       <div class="full"><label>Mistrz Gry</label><div class="chips" id="p_gmchips"></div><input type="hidden" id="p_gm"></div>
       <div class="full"><label>Kto grał</label><div class="chips" id="p_chips"></div><input type="hidden" id="p_players"></div>
-      <div class="full"><label for="p_camp">Kampania</label><select id="p_camp"></select><p class="note" id="p_campHint" hidden></p></div>
+      <div class="full"><label>Rodzaj gry</label><div class="seg" id="p_kind" role="group" aria-label="Rodzaj gry"><button type="button" data-k="one">Jednostrzał</button><button type="button" data-k="camp">Kampania</button></div>
+      <div id="p_campBox" class="campbox" hidden><select id="p_camp" aria-label="Kampania"></select><p class="note" id="p_campHint" hidden></p></div></div>
       <div class="full"><label>Ocena sesji</label><div class="stars" id="p_stars"></div></div>
       <div class="full"><label for="p_notes">Notatki z sesji</label><textarea id="p_notes" class="tall grow" placeholder="Co się wydarzyło? Kogo spotkaliście, co odkryliście, co dalej…"></textarea></div>
+    </div>
+    <div class="btns" id="pNextRow" hidden>
+      <button type="button" class="btn gcalbtn" id="pNext">Zapisz i zaplanuj kolejną</button>
     </div>
     <div class="btns">
       <button type="button" class="btn del" id="pDel" hidden>Usuń</button>
@@ -451,6 +461,8 @@ textarea.tall{min-height:120px}
       <div class="full"><label for="pl_place">Miejsce</label><input id="pl_place" placeholder="np. u Ani, Discord, Pyrkon"></div>
       <div class="full"><label>Mistrz Gry</label><div class="chips" id="pl_gmchips"></div><input type="hidden" id="pl_gm"></div>
       <div class="full"><label>Kto zagra</label><div class="chips" id="pl_chips"></div><input type="hidden" id="pl_players"></div>
+      <div class="full"><label>Rodzaj gry</label><div class="seg" id="pl_kind" role="group" aria-label="Rodzaj gry"><button type="button" data-k="one">Jednostrzał</button><button type="button" data-k="camp">Kampania</button></div>
+      <div id="pl_campBox" class="campbox" hidden><select id="pl_camp" aria-label="Kampania"></select><p class="note" id="pl_campHint" hidden></p></div></div>
       <div class="full"><label for="pl_notes">Notatki</label><textarea id="pl_notes" placeholder="Co przygotować, kto przynosi kości…"></textarea></div>
     </div>
     <div class="btns">
@@ -539,7 +551,7 @@ textarea.tall{min-height:120px}
     <button class="btn" id="expCsv">Eksportuj podręczniki do Excela (.csv)</button>
     <button class="btn" id="expPlaysCsv">Eksportuj sesje do Excela (.csv)</button>
     <textarea id="copybox" readonly></textarea>
-    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.5.0</p>
+    <p class="note" id="appVer" style="margin:4px 0 0;text-align:center">Biblioteka TTRPG · wersja 2.5.1</p>
     <p class="note" id="saveNote">Wszystko jest zapisane tylko na tym telefonie. Rób kopię zapasową co jakiś czas i trzymaj ją np. na Dysku Google albo w iCloud.</p>
   </div>
 </div>
@@ -747,7 +759,7 @@ function editPlay(p,pre){
   PF.forEach(k=>$('#p_'+k).value=d[k]??'');rating=p?+p.rating||0:0;drawStars();
   if(pre){['system','gm'].forEach(k=>{if(pre[k]!=null)$('#p_'+k).value=pre[k]});d.system=pre.system||d.system}
   fillBookPick(p?p.bookId:'',d.system);drawGm('p');drawChips('p');
-  campTouched=!!p||!!(pre&&pre.camp);fillCampPick(p?p.camp||'':pre&&pre.camp||'');if(!campTouched)autoCamp();
+  $('#pNext').textContent='Zapisz i zaplanuj kolejną';campT.p=!!p||!!(pre&&pre.camp);fillCampPick(p?p.camp||'':pre&&pre.camp||'','p');if(!campT.p)autoCamp('p');
   open('#playSheet');growAll($('#playSheet'));
 }
 $('#pList').onclick=e=>{const c=e.target.closest('.play');if(c)editPlay(plays.find(p=>p.id===c.dataset.id))};
@@ -758,14 +770,22 @@ $('#pform').onsubmit=e=>{
   d.players=splitNames(d.players).filter(n=>!d.gm||!sameName(n,d.gm)).join(', ');addPlayers(splitNames(d.players));
   d.role=d.gm===ME?'gm':'player';if(d.gm&&d.gm!==ME)addPlayers([d.gm]);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)){toast('Podaj datę');return}
-  const cv=$('#p_camp').value;
-  if(cv==='__new'){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now(),name:'',system:d.system,gm:d.gm,status:'on',imp:'',npcs:[]};camps.push(c);saveCamps();d.camp=c.id}
-  else d.camp=cv;
+  const cv=campVal('p');d.camp=cv==='__new'?newCampFrom(d):cv;const goNext=nextAfter&&!!d.camp;nextAfter=false;
   if(pEdit){const o=plays.find(p=>p.id===pEdit);Object.assign(o,d);if(!o.camp)delete o.camp;toast('Zapisano zmiany')}
   else{const n={...d,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now()};if(!n.camp)delete n.camp;plays.push(n);toast('Sesja zapisana')}
   if(fromPlan){plans=plans.filter(x=>x.id!==fromPlan);fromPlan=null;savePlans()}
   savePlays();close($('#playSheet'));refresh();
+  if(goNext)setTimeout(()=>planNext(d),250);
 };
+/* „Zapisz i zaplanuj kolejną” (2.5.1) */
+let nextAfter=false;
+$('#pNext').onclick=()=>{nextAfter=true;if(!$('#pform').reportValidity()){nextAfter=false;return}$('#pform').requestSubmit()};
+function planNext(d){
+  editPlan(null);$('#pnTitle').textContent='Zaplanuj kolejną sesję';
+  $('#pl_mode').value=d.mode||'Przy stole';$('#pl_dur').value=d.hours||'';$('#pl_gm').value=d.gm||'';$('#pl_players').value=d.players||'';
+  fillCorePick('pl',d.bookId,d.system);drawGm('pl');drawChips('pl');campT.pl=true;fillCampPick(d.camp,'pl','camp');
+  toast('Sesja zapisana — wybierz termin kolejnej');
+}
 $('#pDel').onclick=()=>{const i=plays.findIndex(x=>x.id===pEdit);if(i<0)return;const[p]=plays.splice(i,1);savePlays();close($('#playSheet'));refresh();
   showUndo(`Usunięto sesję z ${dpl(p.date)}`,()=>{plays.splice(Math.min(i,plays.length),0,p);savePlays();refresh()})};
 
@@ -795,7 +815,7 @@ function fillCorePick(px,selId,sysName){
 });
 
 /* ---------- kampanie i notatki z sesji (2.4.0) ---------- */
-let campTouched=false,cEdit=null,cNpcs=[];
+let cEdit=null,cNpcs=[];
 function grow(t){if(!t||!t.offsetParent)return;t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px'}
 const growAll=root=>root.querySelectorAll('textarea.grow').forEach(grow);
 document.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('textarea.grow'))grow(e.target)});
@@ -808,21 +828,35 @@ function campLabel(c){
   if(camps.some(x=>x!==c&&!(x.name&&x.name.trim())&&campBase(x)===b)){const d=campStart(c);return b+' · od '+MON[+d.slice(5,7)-1]+' '+d.slice(0,4)}
   return b;
 }
-function fillCampPick(sel){
+const campT={p:false,pl:false};
+function fillCampPick(sel,px='p',kind){
   const L=[...camps].sort((a,b)=>(a.status==='end')-(b.status==='end')||campLabel(a).localeCompare(campLabel(b),'pl'));
   if(sel&&!L.some(c=>c.id===sel))sel='';
-  $('#p_camp').innerHTML='<option value="">— bez kampanii (jednorazowa przygoda) —</option>'+L.map(c=>`<option value="${esc(c.id)}">${esc(campLabel(c))}${c.status==='end'?' (zakończona)':''}</option>`).join('')+'<option value="__new">+ Nowa kampania z tej sesji</option>';
-  $('#p_camp').value=sel;$('#p_campHint').hidden=true;
+  $('#'+px+'_camp').innerHTML=L.map(c=>`<option value="${esc(c.id)}">${esc(campLabel(c))}${c.status==='end'?' (zakończona)':''}</option>`).join('')+'<option value="__new">+ Nowa kampania</option>';
+  $('#'+px+'_camp').value=sel||(L.find(c=>c.status!=='end')||{}).id||'__new';
+  setKind(px,kind||(sel?'camp':'one'));$('#'+px+'_campHint').hidden=true;
 }
+function setKind(px,k){
+  $('#'+px+'_kind').dataset.k=k;$('#'+px+'_kind').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+  $('#'+px+'_campBox').hidden=k!=='camp';if(px==='p')$('#pNextRow').hidden=k!=='camp';
+}
+const campVal=px=>$('#'+px+'_kind').dataset.k==='camp'?$('#'+px+'_camp').value:'';
 function matchCamp(sys,gm){if(!sys)return null;return camps.filter(c=>c.status!=='end'&&c.system===sys&&(c.gm||'')===(gm||'')).sort((a,b)=>campStart(b).localeCompare(campStart(a)))[0]||camps.filter(c=>c.status!=='end'&&c.system===sys&&gm&&c.gm&&sameName(c.gm,gm))[0]||null}
-function autoCamp(){
-  if(campTouched)return;const c=matchCamp($('#p_system').value,$('#p_gm').value);
-  $('#p_camp').value=c?c.id:'';const h=$('#p_campHint');h.hidden=!c;if(c)h.textContent='Dobrane samo: ten sam system i Mistrz Gry. Możesz zmienić.';
+function autoCamp(px='p'){
+  if(campT[px])return;const c=matchCamp($('#'+px+'_system').value,$('#'+px+'_gm').value),h=$('#'+px+'_campHint');
+  if(c){$('#'+px+'_camp').value=c.id;setKind(px,'camp');h.hidden=false;h.textContent='Dobrane samo: ten sam system i Mistrz Gry. Możesz zmienić.'}
+  else{setKind(px,'one');h.hidden=true}
 }
-$('#p_camp').onchange=()=>{campTouched=true;$('#p_campHint').hidden=true};
-['change','click','input'].forEach(ev=>$('#pform').addEventListener(ev,e=>{if(e.target.id!=='p_camp')setTimeout(autoCamp,0)}));
+['p','pl'].forEach(px=>{
+  $('#'+px+'_kind').onclick=e=>{const b=e.target.closest('button');if(!b)return;campT[px]=true;$('#'+px+'_campHint').hidden=true;
+    if(b.dataset.k==='camp'&&$('#'+px+'_kind').dataset.k!=='camp'){const c=matchCamp($('#'+px+'_system').value,$('#'+px+'_gm').value);$('#'+px+'_camp').value=c?c.id:'__new'}
+    setKind(px,b.dataset.k)};
+  $('#'+px+'_camp').onchange=()=>{campT[px]=true;$('#'+px+'_campHint').hidden=true};
+  ['change','click','input'].forEach(ev=>$('#'+(px==='p'?'pform':'plform')).addEventListener(ev,e=>{if(!e.target.closest('#'+px+'_kind')&&e.target.id!==px+'_camp')setTimeout(()=>autoCamp(px),0)}));
+});
+function newCampFrom(d){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now(),name:'',system:d.system,gm:d.gm,status:'on',imp:'',npcs:[]};camps.push(c);saveCamps();return c.id}
 function lastNoteHtml(pl){
-  const c=matchCamp(pl.system,pl.gm);if(!c)return'';
+  const c=pl.camp?camps.find(x=>x.id===pl.camp):matchCamp(pl.system,pl.gm);if(!c)return'';
   const p=campPlays(c).find(x=>x.notes&&x.notes.trim());if(!p)return'';
   return `<div class="lastnote"><b>Ostatnio (${esc(dpl(p.date))}):</b> ${esc(p.notes.trim())}</div>`;
 }
@@ -977,7 +1011,9 @@ function editPlan(p){
   const d=p||{date:'',time:'',dur:'',mode:'Przy stole',bookId:'',system:'',players:'',place:'',notes:'',gm:''};
   ['date','time','dur','mode','place','players','notes','gm'].forEach(k=>$('#pl_'+k).value=d[k]??'');setTPick(d.time);
   if(!$('#pl_mode').value)$('#pl_mode').value='Przy stole';
-  fillCorePick('pl',d.bookId,d.system);drawGm('pl');drawChips('pl');open('#planSheet');
+  fillCorePick('pl',d.bookId,d.system);drawGm('pl');drawChips('pl');
+  campT.pl=!!p;fillCampPick(p?p.camp||'':'','pl');if(!p)autoCamp('pl');
+  open('#planSheet');
 }
 $('#plform').onsubmit=e=>{
   e.preventDefault();const wc=withCal;withCal=false;
@@ -987,9 +1023,11 @@ $('#plform').onsubmit=e=>{
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)){toast('Podaj datę');return}
   if(!d.system){toast('Wybierz system');return}
   d.players=splitNames(d.players).filter(n=>!d.gm||!sameName(n,d.gm)).join(', ');addPlayers(splitNames(d.players));if(d.gm&&d.gm!==ME)addPlayers([d.gm]);
+  {const cv=campVal('pl');d.camp=cv==='__new'?newCampFrom(d):cv}
   let plan;if(plEdit){plan=plans.find(p=>p.id===plEdit);if(plan.tbd&&plan.date!==d.date){plan.moved=plan.date;delete plan.tbd}Object.assign(plan,d)}
   else{plan={...d,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now()};plans.push(plan)}
   const wasEdit=!!plEdit;
+  if(!plan.camp)delete plan.camp;
   if(wc){plan.cal={at:Date.now(),sig:planSig(plan)};try{window.open(gcalUrl(plan),'_blank','noopener')}catch(x){}}
   savePlans();close($('#planSheet'));refresh();toast(wc?'Zapisano — otwieram Kalendarz Google':wasEdit?'Zapisano zmiany':'Sesja zaplanowana');
 };
@@ -1003,6 +1041,9 @@ function planToPlay(p){
   $('#p_date').value=p.date;$('#p_hours').value=p.dur||'';$('#p_mode').value=p.mode||'Przy stole';
   $('#p_players').value=p.players||'';$('#p_gm').value=p.gm||'';$('#p_notes').value=[p.place?'Miejsce: '+p.place:'',p.notes||''].filter(Boolean).join('\n');
   fillBookPick(p.bookId,p.system);drawGm('p');drawChips('p');
+  $('#pNext').textContent='Potwierdź i zaplanuj kolejną';
+  if(p.camp&&camps.some(c=>c.id===p.camp)){campT.p=true;fillCampPick(p.camp,'p','camp')}else{campT.p=false;fillCampPick('','p');autoCamp('p')}
+  growAll($('#playSheet'));
 }
 
 /* pole kampanii usunięte w 1.7 — stare wpisy trafiają na początek notatek */
@@ -1421,7 +1462,7 @@ function cleanCamps(arr){ /* kampanie (2.4.0) */
 }
 function cleanPlans(arr){
   const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  return(arr||[]).filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&p.system).map(p=>{const o={id:String(p.id||nid()),added:+p.added||Date.now()};['date','time','dur','mode','place','players','notes','system','bookId','gm','tbd','moved'].forEach(k=>o[k]=String(p[k]??''));if(o.tbd!=='1')delete o.tbd;if(!/^\d{4}-\d{2}-\d{2}$/.test(o.moved))delete o.moved;
+  return(arr||[]).filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&p.system).map(p=>{const o={id:String(p.id||nid()),added:+p.added||Date.now()};['date','time','dur','mode','place','players','notes','system','bookId','gm','tbd','moved','camp'].forEach(k=>o[k]=String(p[k]??''));if(o.tbd!=='1')delete o.tbd;if(!o.camp)delete o.camp;if(!/^\d{4}-\d{2}-\d{2}$/.test(o.moved))delete o.moved;
     if(p.cal&&+p.cal.at)o.cal={at:+p.cal.at,sig:String(p.cal.sig||'')}; /* „dodano do kalendarza” — synchronizowane od 2.3.7 */if(!/^\d{2}:\d{2}$/.test(o.time))o.time='';return o});
 }
 function askRestore(d,question){
